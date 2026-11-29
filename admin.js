@@ -2,8 +2,8 @@
 import {
   watchUser, signIn, signOutUser, isAdminUser, listRequests, listAllowed,
   approve, reject, removeAllowed, addAllowed, authAgeHours, uploadImage, uploadManifest, listProgress, loadManifest, listDevices, resetDevices, loadSubjects, saveSubjects, DEFAULT_SUBJECTS, configMissing, YEAR, YEAR_AR, listReports, setReportStatus, delReport, getImage
-} from './firebase.js?v=91';
-import { mountEditor } from './editor.js?v=91';
+} from './firebase.js?v=95';
+import { mountEditor } from './editor.js?v=95';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const box = $('#box');
@@ -17,7 +17,7 @@ function yearBar() {
   const base = location.origin + location.pathname.replace(/admin\.html$/, '');
   return '<div class="card yearbar"><h2>السنة الدراسية</h2><div class="seg" role="group">' +
     [1, 2].map((y) => '<a class="' + (y === YEAR ? 'on' : '') + '" href="admin.html?y=' + y + '">' + (y === 1 ? 'السنة الأولى' : 'السنة الثانية') + '</a>').join('') + '</div>' +
-    '<p class="small">كل ما في هذه الصفحة الآن خاص بـ<b>' + YEAR_AR + '</b>. رابط الطلبة: <bdi class="lat" dir="ltr">' + esc(base + '?y=' + YEAR) + '</bdi> <button type="button" class="btn sm" id="copylink" data-link="' + esc(base + '?y=' + YEAR) + '">نسخ الرابط</button></p>' +
+    '<p class="small">كل ما في هذه الصفحة الآن خاص بـ<b>' + YEAR_AR + '</b>. رابط الطلبة: <bdi class="lat" dir="ltr">' + esc(base + 'y' + YEAR + '.html') + '</bdi> <button type="button" class="btn sm" id="copylink" data-link="' + esc(base + 'y' + YEAR + '.html') + '">نسخ الرابط</button></p>' +
     '<p class="small">لإعطاء طالب السنتين معاً: أضف بريده في «الطلبة المقبولون» في كل سنة.</p></div>';
 }
 function gate(inner) { box.innerHTML = '<div class="gate" style="min-height:60vh"><div class="card">' + inner + '</div></div>'; }

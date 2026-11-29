@@ -30,6 +30,7 @@ self.addEventListener('fetch', (e) => {
 
   // الصفحات: الخادم أولاً، ثم الذاكرة
   if (r.mode === 'navigate') {
+    if (/\/y[12]\.html$/.test(u.pathname)) return;   // صفحتا رابط السنة (y1.html و y2.html): من الخادم مباشرة، ولا تُحفظ مكان الصفحة الرئيسية
     e.respondWith((async () => {
       try {
         const res = await fetch(r.url, { cache: 'no-cache', credentials: 'same-origin' });

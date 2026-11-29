@@ -12,3 +12,7 @@ export const firebaseConfig = {
 export const appCheckSiteKey = "6LeJACcuAAAAACzgSAq3zr0BPb9BFNytw5Wyh7rS";
 // true = Fraud Defense (reCAPTCHA Enterprise) في App Check، false = reCAPTCHA v3 الكلاسيكي
 export const appCheckEnterprise = true;
+
+// الدخول على سفاري (آيفون/آيباد/ماك): الصق هنا «Web client ID» من Firebase ← Authentication ← Sign-in method ← Google ← Web SDK configuration.
+// يشبه: 504616937484-xxxxxxxx.apps.googleusercontent.com — اتركه فارغاً ليبقى الدخول القديم.
+export const googleClientId = "";

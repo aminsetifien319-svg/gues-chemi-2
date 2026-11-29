@@ -6,7 +6,7 @@ const PEN_COLS = ['#e53935', '#fb8c00', '#fdd835', '#26c6b0', '#42a5f5', '#1e40a
 const STICK = [['', 'بدون'], ['#fef08a', ''], ['#fbcfe8', ''], ['#bfdbfe', ''], ['#bbf7d0', ''], ['#fed7aa', '']];
 const HL_COLS = ['#fde047', '#86efac', '#f9a8d4', '#93c5fd', '#fdba74'];
 const KINDS = [['pen', 'قلم حبر'], ['ball', 'قلم جاف'], ['fountain', 'حبر سائل'], ['callig', 'خط عربي'], ['mono', 'أحادي'], ['marker', 'ماركر'], ['crayon', 'تلوين'], ['pencil', 'رصاص'], ['brush', 'فرشاة']];
-const ZOOMS = [[0.75, '75%'], [1, 'ملاءمة'], [1.25, '125%'], [1.5, '150%'], [2, '200%'], [2.5, '250%']];
+const ZOOMS = [[0.5, '50%'], [0.75, '75%'], [1, 'ملاءمة'], [1.25, '125%'], [1.5, '150%'], [2, '200%'], [2.5, '250%'], [3, '300%'], [4, '400%']];
 const MAXJ = 40000000;   // لا حدّ عملي: كل صفحة تُحفظ وحدها
 
 const I = {
@@ -34,7 +34,7 @@ export function mountPdf(root, o) {
   const ch = o.ch, ids = ch.pdf, N = ids.length, R = ch.pdfR || [];
   const esc = o.esc;
   let LS = {}; try { LS = JSON.parse(localStorage.getItem('gueschemi.pvtools') || '{}') || {}; } catch (e) {}
-  const st = Object.assign({ tool: '', kind: 'pen', pc: PEN_COLS[5], pw: 6, hc: HL_COLS[0], hw: 22, emode: 'stroke', ehl: false, straight: false, neat: false, press: true, penOnly: false, hideT: [], po: 100, arrow: false, scratch: true, tpc: '#f59e0b', bm: 0, lmode: 'free', lpart: false, esz: 16, fav: [], tz: 16, tc: '#111827', zoom: 1, tone: 'white' }, LS);
+  const st = Object.assign({ tool: '', kind: 'pen', pc: PEN_COLS[5], pw: 6, hc: HL_COLS[0], hw: 22, emode: 'stroke', ehl: false, straight: false, neat: false, press: true, penOnly: false, hideT: [], po: 100, arrow: false, scratch: true, tpc: '#f59e0b', bm: 0, lmode: 'free', lpart: false, esz: 16, fav: [], tz: 16, tc: '#111827', zoom: 1, tone: 'white', lang: 'ar' }, LS);
   st.tool = '';
   const keepLS = () => { try { const c = Object.assign({}, st); delete c.tool; localStorage.setItem('gueschemi.pvtools', JSON.stringify(c)); } catch (e) {} };
 
@@ -786,7 +786,7 @@ export function mountPdf(root, o) {
     } else if (t === 'lasso') {
       h += '<div class="pvseg"><button type="button" data-lmode="free" class="' + (st.lmode !== 'rect' ? 'on' : '') + '">◌ رسم حر</button><button type="button" data-lmode="rect" class="' + (st.lmode === 'rect' ? 'on' : '') + '">▭ مستطيل</button></div>' +
         '<label class="pvtog"><span>تضمين الأجزاء المحدّدة جزئياً</span><input type="checkbox" data-lpart' + (st.lpart ? ' checked' : '') + '><i></i></label>' +
-        '<p class="pvhint">أحِط ما تريد، ثم: حرّكه، كبّره، دوّره، غيّر لونه أو سُمكه، انسخه أو قصّه، أو حوّل خط يدك إلى نص.</p>';
+        '<p class="pvhint">أحِط ما تريد، ثم: حرّكه، كبّره، دوّره، غيّر لونه أو سُمكه أو نوع القلم (✒️)، رتّبه في صف مستقيم (↔)، انسخه أو قصّه، أو حوّل خط يدك إلى نص.</p>';
     } else if (t === 'text') {
       h += rng('tz', st.tz, 8, 40) + sw(PEN_COLS, st.tc, 'tc') +
         '<p class="pvnl" style="margin-top:14px">خلفية النص <small>(ملصق ملوّن مثل Sticky note)</small></p><div class="pvtbs">' + STICK.map((c) => '<button type="button" class="pvtb' + ((st.tb || '') === c[0] ? ' on' : '') + '" data-tb="' + c[0] + '" style="' + (c[0] ? 'background:' + c[0] : '') + '">' + c[1] + '</button>').join('') + '</div>' +
@@ -897,6 +897,7 @@ export function mountPdf(root, o) {
 
   /* ---------- الإدخال بالقلم/الأصبع ---------- */
   const touches = new Map();
+  let PZ = null;   // تكبير بإصبعين جارٍ
   let act = null;   // {p, kind:'draw'|'erase'|'lasso'|'laser'|'move'|'scroll', ...}
   const pos = (p, e) => { const r = p.cv.getBoundingClientRect(); return [Math.round((e.clientX - r.left) / r.width * 10000), Math.round((e.clientY - r.top) / r.height * 10000)]; };
   let act_snap = false;
@@ -913,21 +914,21 @@ export function mountPdf(root, o) {
   }
   function pageOf(e) { const f = e.target.closest && e.target.closest('figure.pvp'); return f ? pages[+f.dataset.i] : null; }
 
+  // زر قلم S Pen (أو طرف الممحاة في الأقلام الأخرى): يمسح ما دام الزر مضغوطاً، مع أي أداة، مثل Samsung Notes
+  const isPenBtn = (e) => e.pointerType === 'pen' && (e.button === 5 || e.button === 2 || (e.buttons & 32) || (e.buttons & 2));
+  function penErase(p0, e) { capture(e); e.preventDefault(); closePop(); clearSel(); const q0 = pos(p0, e); act = { kind: 'erase', p: p0, op: { pg: p0.k, add: [], del: [] }, last: q0, btn: true }; eraseAt(act, q0); }
+  DOC.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('figure.pvp')) e.preventDefault(); });   // زر القلم يُرسل «نقرة يمنى»: لا قائمة
   DOC.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'pen') penSeen = true;
+    if (isPenBtn(e)) { const p0 = pageOf(e); if (p0) penErase(p0, e); return; }
     if (!st.tool) return;
     const p = pageOf(e); if (!p) return;
     if (e.target.classList.contains('pvx') && st.tool === 'text') return;   // تعديل نص موجود
-    if (e.pointerType === 'pen') penSeen = true;
-    // زر قلم S Pen (أو طرف الممحاة في الأقلام الأخرى) يمسح مؤقتاً مثل Samsung Notes
-    const penBtn = e.pointerType === 'pen' && (e.button === 5 || e.button === 2 || (e.buttons & 32) || (e.buttons & 2));
-    if (penBtn && (st.tool === 'pen' || st.tool === 'hl' || st.tool === 'text' || st.tool === 'er')) {
-      const p0 = pageOf(e); if (!p0) return; capture(e); e.preventDefault(); closePop();
-      const q0 = pos(p0, e); act = { kind: 'erase', p: p0, op: { pg: p0.k, add: [], del: [] }, last: q0, btn: true }; eraseAt(act, q0); return;
-    }
     if (e.pointerType === 'touch') {
+      if (PZ) return;   // تكبير بإصبعين جارٍ
       touches.set(e.pointerId, [e.clientX, e.clientY]);
+      if (touches.size >= 2) { if (act && act.kind === 'draw') queue(p); act = null; return; }   // إصبعان: تكبير/تحريك (أدناه)
       if (penSeen || st.penOnly) { if (!act || act.kind === 'scroll') act = { kind: 'scroll', mid: one() }; return; }   // مع القلم: الأصبع يمرّر ولا يكتب
-      if (touches.size >= 2) { if (act && act.kind === 'draw') { act = null; queue(p); } act = { kind: 'scroll', mid: mid(), d0: dist2(), z0: st.zoom }; return; }
     }
     if (e.button > 0) return;
     if (sel && st.tool === 'lasso') {
@@ -958,11 +959,10 @@ export function mountPdf(root, o) {
 
   DOC.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch' && touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (PZ && e.pointerType === 'touch') return;
+    if (!act && isPenBtn(e) && e.buttons & 1) { const p0 = pageOf(e); if (p0) penErase(p0, e); return; }
     if (!act) return;
-    if (act.kind === 'scroll' && act.d0 && touches.size >= 2) {   // إصبعان: تكبير/تصغير
-      const f = dist2() / act.d0;
-      if (act.pinch || Math.abs(f - 1) > 0.12) { act.pinch = true; DOC.style.transformOrigin = 'center top'; DOC.style.transform = 'scale(' + Math.max(0.5, Math.min(3, f)).toFixed(3) + ')'; act.f = f; return; }
-    }
+    if (act.kind === 'draw' && e.pointerType === 'pen' && ((e.buttons & 2) || (e.buttons & 32))) { const p0 = act.p; act = null; queue(p0); penErase(p0, e); return; }   // ضُغط الزر أثناء الكتابة
     if (act.kind === 'scroll') { if (!touches.size || (!penSeen && touches.size < 2)) return; const m = touches.size >= 2 ? mid() : one(); window.scrollBy(act.mid[0] - m[0], act.mid[1] - m[1]); SCR.scrollLeft += act.mid[0] - m[0]; act.mid = m; return; }
     if (penSeen && e.pointerType === 'touch') return;
     const p = act.p; let evs = e.getCoalescedEvents ? e.getCoalescedEvents() : null; if (!evs || !evs.length) evs = [e];
@@ -1024,6 +1024,45 @@ export function mountPdf(root, o) {
   };
   DOC.addEventListener('pointerup', endPtr);
   DOC.addEventListener('pointercancel', endPtr);
+
+  /* ---------- التكبير بإصبعين مثل الصور: يتبع الإصبعين بحرية، مع أي أداة ---------- */
+  const ZMIN = 0.5, ZMAX = 4;
+  const tdist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
+  const tmid = (t) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+  function syncZoomSel() {
+    let op = selZoom.querySelector('option[data-cz]');
+    if (ZOOMS.some((z) => z[0] === st.zoom)) { if (op) op.remove(); }
+    else { if (!op) { op = document.createElement('option'); op.dataset.cz = '1'; selZoom.appendChild(op); } op.value = String(st.zoom); op.textContent = Math.round(st.zoom * 100) + '%'; }
+    selZoom.value = String(st.zoom);
+  }
+  SCR.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 2 || PZ) return;
+    if (e.target.closest && e.target.closest('.pvselbox,.pvobj,.pvruler')) return;   // إصبعان على عنصر محدّد: تكبير العنصر نفسه
+    if (act && act.p) queue(act.p);
+    act = null; touches.clear();
+    PZ = { d0: tdist(e.touches), m0: tmid(e.touches), m: tmid(e.touches), z0: st.zoom, f: 1, r: DOC.getBoundingClientRect() };
+    DOC.style.transformOrigin = '0 0'; DOC.style.willChange = 'transform';
+  }, { passive: true });
+  SCR.addEventListener('touchmove', (e) => {
+    if (!PZ || e.touches.length < 2) return;
+    if (e.cancelable) e.preventDefault();
+    const f = Math.max(ZMIN / PZ.z0, Math.min(ZMAX / PZ.z0, tdist(e.touches) / PZ.d0)), m = tmid(e.touches);
+    PZ.f = f; PZ.m = m;
+    const ox = PZ.m0[0] - PZ.r.left, oy = PZ.m0[1] - PZ.r.top;   // النقطة تحت الإصبعين تبقى تحتهما
+    DOC.style.transform = 'translate(' + (m[0] - PZ.m0[0] + ox * (1 - f)).toFixed(1) + 'px,' + (m[1] - PZ.m0[1] + oy * (1 - f)).toFixed(1) + 'px) scale(' + f.toFixed(4) + ')';
+  }, { passive: false });
+  const pzEnd = (e) => {
+    if (!PZ || e.touches.length >= 2) return;
+    const P = PZ; PZ = null; touches.clear();
+    const z = Math.round(Math.max(ZMIN, Math.min(ZMAX, P.z0 * P.f)) * 100) / 100;
+    const ux = (P.m0[0] - P.r.left) / P.r.width, uy = (P.m0[1] - P.r.top) / P.r.height;
+    DOC.style.transform = ''; DOC.style.willChange = '';
+    st.zoom = z; keepLS(); DOC.style.setProperty('--pz', z); syncZoomSel();
+    const r1 = DOC.getBoundingClientRect();
+    SCR.scrollLeft += (r1.left + ux * r1.width) - P.m[0];
+    window.scrollBy(0, (r1.top + uy * r1.height) - P.m[1]);
+  };
+  SCR.addEventListener('touchend', pzEnd); SCR.addEventListener('touchcancel', pzEnd);
 
   /* المسح بالشخبطة (مثل Apple Notes): خط متعرّج كثيف فوق كتابة يمسحها */
   function scratchOut(s, p) {
@@ -1164,9 +1203,10 @@ export function mountPdf(root, o) {
   function selectItems(p, got) {
     sel = { pg: p.k, items: got, set: new Set(got), off: [0, 0], scale: 1, box: selBounds(p, got) };
     const el = document.createElement('div'); el.className = 'pvselbox';
-    el.innerHTML = '<div class="pvselbar"><button type="button" data-sel="smaller" title="تصغير">−</button><button type="button" data-sel="bigger" title="تكبير">+</button><button type="button" data-sel="color" title="تغيير اللون"><i class="pvselc"></i></button><button type="button" data-sel="copy"><span>نسخ</span></button><button type="button" data-sel="del">' + I.trash + '</button><button type="button" data-sel="more" title="المزيد">⋯</button></div>' +
-      '<div class="pvselmore" hidden><button type="button" data-sm="cut">✂️ قصّ</button><button type="button" data-sm="thin">─ أرفع</button><button type="button" data-sm="thick">━ أسمك</button><button type="button" data-sm="front">⬆ إلى الأمام</button><button type="button" data-sm="back">⬇ إلى الخلف</button><button type="button" data-sm="fill">🪣 تعبئة الشكل</button><button type="button" data-sm="refine">✨ تنعيم الخط</button><button type="button" data-sm="math">🧮 حل العملية الحسابية</button><button type="button" data-sm="align">↔ ترتيب خط اليد في أسطر</button><button type="button" data-sm="ocr">✍️→Aa تحويل خط اليد إلى نص</button></div>' +
+    el.innerHTML = '<div class="pvselbar"><button type="button" data-sel="smaller" title="تصغير">−</button><button type="button" data-sel="bigger" title="تكبير">+</button><button type="button" data-sel="color" title="تغيير اللون"><i class="pvselc"></i></button><button type="button" data-sel="kind" title="نوع القلم">✒️</button><button type="button" data-sel="align" title="ترتيب في صف">↔</button><button type="button" data-sel="copy"><span>نسخ</span></button><button type="button" data-sel="del">' + I.trash + '</button><button type="button" data-sel="more" title="المزيد">⋯</button></div>' +
+      '<div class="pvselmore" hidden><button type="button" data-sm="cut">✂️ قصّ</button><button type="button" data-sm="thin">─ أرفع</button><button type="button" data-sm="thick">━ أسمك</button><button type="button" data-sm="front">⬆ إلى الأمام</button><button type="button" data-sm="back">⬇ إلى الخلف</button><button type="button" data-sm="fill">🪣 تعبئة الشكل</button><button type="button" data-sm="refine">✨ تنعيم الخط</button><button type="button" data-sm="math">🧮 حل العملية الحسابية</button><button type="button" data-sm="align">↔ ترتيب الكتابة في صف مستقيم</button><button type="button" data-sm="kind">✒️ تغيير نوع القلم</button><button type="button" data-sm="ocr">✍️→Aa تحويل خط اليد إلى نص</button></div>' +
       '<div class="pvselcols" hidden>' + PEN_COLS.map((c) => '<button type="button" data-selc="' + c + '" style="background:' + c + '"></button>').join('') + '</div>' +
+      '<div class="pvselkinds" hidden>' + KINDS.map((k) => '<button type="button" data-selk="' + k[0] + '">' + k[1] + '</button>').join('') + '</div>' +
       '<span class="pvselrz" title="اسحب للتكبير والتصغير"></span><span class="pvselrot" title="اسحب للتدوير">⟳</span>';
     p.lay.appendChild(el); sel.el = el; placeSelBox();
     const stop = (e) => { e.stopPropagation(); e.preventDefault(); };
@@ -1177,10 +1217,13 @@ export function mountPdf(root, o) {
       else if (k === 'del') { const op = { pg: p.k, add: [], del: sel.items.slice() }; sel = null; el.remove(); apply(op, false); commit(op); }
       else if (k === 'smaller') scaleSel(0.88);
       else if (k === 'bigger') scaleSel(1.12);
-      else if (k === 'color') { const c = el.querySelector('.pvselcols'); c.hidden = !c.hidden; }
-      else if (k === 'more') { const m = el.querySelector('.pvselmore'); m.hidden = !m.hidden; el.querySelector('.pvselcols').hidden = true; }
+      else if (k === 'color') { const c = el.querySelector('.pvselcols'); c.hidden = !c.hidden; el.querySelector('.pvselkinds').hidden = true; el.querySelector('.pvselmore').hidden = true; }
+      else if (k === 'kind') { const c = el.querySelector('.pvselkinds'); c.hidden = !c.hidden; el.querySelector('.pvselcols').hidden = true; el.querySelector('.pvselmore').hidden = true; }
+      else if (k === 'align') alignSel();
+      else if (k === 'more') { const m = el.querySelector('.pvselmore'); m.hidden = !m.hidden; el.querySelector('.pvselcols').hidden = true; el.querySelector('.pvselkinds').hidden = true; }
     });
     el.querySelector('.pvselcols').addEventListener('pointerdown', (e) => { stop(e); const b = e.target.closest('[data-selc]'); if (b) recolorSel(b.dataset.selc); });
+    el.querySelector('.pvselkinds').addEventListener('pointerdown', (e) => { stop(e); const b = e.target.closest('[data-selk]'); if (b) kindSel(b.dataset.selk); });
     el.querySelector('.pvselmore').addEventListener('pointerdown', (e) => {
       stop(e); const b = e.target.closest('[data-sm]'); if (!b || !sel) return; const k = b.dataset.sm;
       if (k === 'cut') { copyStrokes(); const op = { pg: p.k, add: [], del: sel.items.slice() }; sel = null; el.remove(); apply(op, false); commit(op); toast('قُصّ. اضغط «لصق» حيث تريد'); }
@@ -1188,6 +1231,7 @@ export function mountPdf(root, o) {
       else if (k === 'front' || k === 'back') layerSel(k === 'front');
       else if (k === 'ocr') ocrSel();
       else if (k === 'align') alignSel();
+      else if (k === 'kind') { el.querySelector('.pvselmore').hidden = true; el.querySelector('.pvselkinds').hidden = false; }
       else if (k === 'fill') fillSel();
       else if (k === 'refine') refineSel();
       else if (k === 'math') mathSel();
@@ -1195,7 +1239,7 @@ export function mountPdf(root, o) {
     // سحب المستطيل لتحريك ما بداخله، وإصبعان أو الزاوية للتكبير
     const ptrs = new Map(); let g = null;
     el.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.pvselbar,.pvselcols') || !sel) return;
+      if (e.target.closest('.pvselbar,.pvselcols,.pvselkinds') || !sel) return;
       stop(e); try { el.setPointerCapture(e.pointerId); } catch (x) {}
       ptrs.set(e.pointerId, [e.clientX, e.clientY]);
       const r = p.cv.getBoundingClientRect();
@@ -1326,23 +1370,48 @@ export function mountPdf(root, o) {
     clearSel(); const op = { pg: p.k, add: [t], del: [] }; apply(op, false); commit(op);
   }
   // ترتيب الكتابة المائلة: كل سطر يصبح أفقياً
+  // تغيير نوع القلم لما حُدّد (مثل Samsung Notes: تغيير النمط)
+  function kindSel(k) {
+    if (!sel) return; finishMove();
+    if (!replaceSel((s) => (s.pts && s.t === 'p' && s.k !== k ? Object.assign({}, s, { k: k }) : null), '✓ تغيّر نوع القلم')) toast('نوع القلم يخص خطوط القلم فقط');
+    if (sel) sel.el.querySelector('.pvselkinds').hidden = true;
+  }
+  // ترتيب خط اليد في صف مستقيم (مثل Samsung Notes): تقويم ميل السطر، ثم وضع الكلمات على خط واحد بمسافات متساوية
   function alignSel() {
     if (!sel) return; finishMove();
     const p = byKey[sel.pg], a = pageRatio(p);
     const S = sel.items.filter((s) => s.pts && s.t === 'p');
     if (S.length < 2) { toast('حدّد سطراً أو أكثر من كتابتك بالقلم'); return; }
     const info = S.map((s) => { const b = itemBox(p, s); return { s: s, cx: (b[0] + b[2]) / 2, cy: (b[1] + b[3]) / 2, h: b[3] - b[1] }; });
-    const hs = info.map((i) => i.h).sort((x, y) => x - y), mh = Math.max(80, hs[Math.floor(hs.length / 2)]);
+    const hs = info.map((i) => i.h).sort((x, y) => x - y), mh = Math.max(80, hs[Math.floor(hs.length / 2)]), mhx = mh * a;   // ارتفاع الحرف بوحدات العرض
     info.sort((x, y) => x.cy - y.cy);
     const lines = []; info.forEach((i) => { const L = lines[lines.length - 1]; if (L && i.cy - L.cy < mh * 0.9) { L.it.push(i); L.cy = L.it.reduce((t, q) => t + q.cy, 0) / L.it.length; } else lines.push({ cy: i.cy, it: [i] }); });
+    const shift = (s, dx, dy) => (dx || dy ? Object.assign({}, s, { pts: s.pts.map((v, k) => (k % 2 ? v + dy : v + dx)) }) : s);
+    const med = (A) => { const B = A.slice().sort((x, y) => x - y); return B[Math.floor(B.length / 2)]; };
     const map = new Map();
     lines.forEach((L) => {
       if (L.it.length < 2) return;
+      // 1) تقويم الميل
       const n = L.it.length, mx = L.it.reduce((t, q) => t + q.cx, 0) / n, my = L.it.reduce((t, q) => t + q.cy * a, 0) / n;
       let sxy = 0, sxx = 0; L.it.forEach((q) => { sxy += (q.cx - mx) * (q.cy * a - my); sxx += (q.cx - mx) * (q.cx - mx); });
-      if (!sxx) return;
-      const deg = -Math.atan(sxy / sxx) * 180 / Math.PI; if (Math.abs(deg) < 1) return;
-      L.it.forEach((q) => map.set(q.s, rotatedItem(q.s, deg, mx, my / a, a)));
+      const deg = sxx ? -Math.atan(sxy / sxx) * 180 / Math.PI : 0;
+      const cur = L.it.map((q) => ({ o: q.s, s: Math.abs(deg) >= 1 ? rotatedItem(q.s, deg, mx, my / a, a) : q.s }));
+      // 2) تجميع الخطوط في كلمات (حسب الفراغ الأفقي)
+      cur.forEach((c) => { c.b = itemBox(p, c.s); });
+      cur.sort((x, y) => x.b[0] - y.b[0]);
+      const words = [];
+      cur.forEach((c) => { const g = words[words.length - 1]; if (g && c.b[0] - g.b[2] < mhx * 0.28) { g.it.push(c); g.b = [Math.min(g.b[0], c.b[0]), Math.min(g.b[1], c.b[1]), Math.max(g.b[2], c.b[2]), Math.max(g.b[3], c.b[3])]; } else words.push({ it: [c], b: c.b.slice() }); });
+      // 3) كل الكلمات على خط واحد، والمسافات بينها متساوية؛ الطرف الأيمن ثابت (الكتابة العربية)
+      const mcy = med(words.map((g) => (g.b[1] + g.b[3]) / 2));
+      const gaps = []; for (let i = 1; i < words.length; i++) gaps.push(Math.max(0, words[i].b[0] - words[i - 1].b[2]));
+      const tg = gaps.length ? Math.max(mhx * 0.3, Math.min(mhx * 0.9, med(gaps))) : 0;
+      let right = words[words.length - 1].b[2];
+      for (let i = words.length - 1; i >= 0; i--) {
+        const g = words[i], w = g.b[2] - g.b[0];
+        const dx = Math.round(right - w - g.b[0]), dy0 = mcy - (g.b[1] + g.b[3]) / 2, dy = Math.abs(dy0) > mh * 0.05 ? Math.round(dy0) : 0;
+        g.it.forEach((c) => { const f = shift(c.s, Math.abs(dx) > 4 ? dx : 0, dy); if (f !== c.o) map.set(c.o, f); });
+        right = right - w - tg;
+      }
     });
     if (!map.size) { toast('الكتابة مستقيمة بالفعل'); return; }
     const nw = sel.items.map((s) => map.get(s) || s);
@@ -1350,7 +1419,7 @@ export function mountPdf(root, o) {
     const L = items(op.pg); op.del.forEach((s) => { const k = L.indexOf(s); if (k >= 0) L.splice(k, 1); }); op.add.forEach((s) => L.push(s));
     sel.items = nw; sel.set = new Set(nw);
     commit(op); renderBase(p); blit(p); const el = sel.el; renderTexts(p); p.lay.appendChild(el); sel.box = selBounds(p, nw); placeSelBox();
-    toast('✓ رُتّبت الكتابة في أسطر مستقيمة');
+    toast('✓ رُتّبت الكتابة في صف مستقيم');
   }
   // صورة لخطوط القلم (لتحويلها أو البحث فيها)
   function strokesImage(p, strokes, b) {
@@ -1597,7 +1666,7 @@ export function mountPdf(root, o) {
     hintEl = document.createElement('div'); hintEl.className = 'pvhintb'; hintEl.innerHTML = '<span>جديد: يمكنك إضافة صفحات لملاحظاتك بين صفحات الدرس من هذا الزر.</span><button type="button" aria-label="فهمت">فهمت</button>';
     $('.pvtop').appendChild(hintEl); hintEl.querySelector('button').addEventListener('click', hideHint); setTimeout(hideHint, 9000); })();
   selZoom.addEventListener('change', () => {
-    const keep = cur; st.zoom = +selZoom.value; keepLS(); DOC.style.setProperty('--pz', st.zoom);
+    const keep = cur; st.zoom = +selZoom.value; keepLS(); DOC.style.setProperty('--pz', st.zoom); syncZoomSel();
     requestAnimationFrame(() => goPage(keep, false));
   });
   const onKey = (e) => {
@@ -1641,12 +1710,100 @@ export function mountPdf(root, o) {
     return { label: ch.en + ' · ' + ch.ar + ' · صفحة ' + (p.li + 1) + ' / ' + N, text: L, key: 'pdf' + ch.id + '_' + p.li + '_' + L.length, kind: 'pdf', ch: ch };
   };
   loadTX();
+  /* ---------- لغة واجهة المحرر: العربية / English ---------- */
+  const EN = {
+    'بدون': 'None', 'قلم حبر': 'Ink pen', 'قلم جاف': 'Ballpoint', 'حبر سائل': 'Fountain pen', 'خط عربي': 'Calligraphy', 'أحادي': 'Mono', 'ماركر': 'Marker', 'تلوين': 'Crayon', 'رصاص': 'Pencil', 'فرشاة': 'Brush', 'ملاءمة': 'Fit',
+    'عودة': 'Back', '📋 لصق': '📋 Paste', 'صفحة ملاحظات': 'Note page', 'كتابة بلوحة المفاتيح': 'Type with keyboard', 'قلم': 'Pen', 'قلم تظليل': 'Highlighter', 'ممحاة': 'Eraser', 'تحديد': 'Select',
+    'تحديد نص من الدرس (نسخ، Google، Gemini)': 'Select lesson text (copy, Google, Gemini)', 'شريط المراجعة: غطِّ جواباً ثم اضغط لكشفه': 'Review tape: cover an answer, tap to reveal', 'مؤشر ليزر': 'Laser pointer',
+    'تعذّر تحميل الصفحة. تحقق من الاتصال.': 'Could not load the page. Check your connection.',
+    'فارغة': 'Blank', 'مسطّرة ضيقة': 'Narrow ruled', 'مسطّرة': 'Ruled', 'مسطّرة واسعة': 'Wide ruled', 'مربعات صغيرة': 'Small grid', 'مربعات': 'Grid', 'مربعات كبيرة': 'Large grid', 'نقاط متقاربة': 'Dense dots', 'نقاط': 'Dots', 'نقاط متباعدة': 'Sparse dots', 'أكسفورد (بهامش)': 'Oxford (margin)', 'كورنيل (للمراجعة)': 'Cornell (review)', 'قائمة مهام': 'To-do list', 'جدول عمودين': 'Two columns',
+    'بيضاء': 'White', 'كريمي': 'Cream', 'صفراء': 'Yellow', 'مشمشي': 'Apricot', 'وردية': 'Pink', 'نعناعي': 'Mint', 'سماوية': 'Sky', 'بنفسجية': 'Violet', 'رمادية': 'Grey', 'زيتية': 'Olive', 'كحلية': 'Navy', 'سوداء': 'Black',
+    'لون الورقة': 'Paper colour', 'نوع الورقة': 'Paper type', 'اضغط لتغيير هذه الصفحة': 'Tap to change this page', 'اضغط لإضافة الصفحة': 'Tap to add the page', 'صفحتا ملاحظات': 'note pages', 'صفحات ملاحظات': 'note pages',
+    'هذه أول صفحة': 'This is the first page', 'هذه آخر صفحة': 'This is the last page', 'نُقلت صفحة الملاحظات': 'Note page moved', '🗑 نُقلت الصفحة إلى سلة المحذوفات (يمكنك استرجاعها من ▦ الصفحات)': '🗑 Page moved to the bin (restore it from ▦ Pages)', '✓ استُرجعت': '✓ Restored',
+    'صفحة ملاحظات جديدة': 'New note page', 'تُضاف هنا بين صفحات الدرس، لتكتب فيها بالقلم أو بلوحة المفاتيح. هي خاصة بك وتُحفظ في حسابك، والدرس الأصلي لا يتغيّر. اختر نوع الورقة:': 'Added here between the lesson pages, to write on with the pen or keyboard. It is yours, saved to your account, and the lesson itself does not change. Choose the paper:',
+    'إلغاء': 'Cancel', 'اضغط مرة أخرى للحذف': 'Tap again to delete', 'النص غير متاح لهذه الصفحة': 'Text is not available for this page', 'لا يوجد نص هنا': 'No text here', 'نسخ': 'Copy', 'بحث Google': 'Google search', 'اسأل Gemini': 'Ask Gemini',
+    'النسخ محدود بـ': 'Copying is limited to', 'حرفاً في كل مرة': 'characters at a time', 'تم النسخ': 'Copied', 'تم النسخ. اضغط «لصق» في الصفحة التي تريد': 'Copied. Tap “Paste” on the page you want', 'تعذّر تحميل الصورة': 'Could not load the image',
+    'اضغط لتغطية': 'Tap to cover', 'اضغط لكشف ما تحته': 'Tap to reveal', '＋ بند': '＋ Item', 'تكبير/تصغير': 'Resize', 'اسحب للتدوير': 'Drag to rotate', 'جارٍ إضافة الصورة…': 'Adding the image…', 'أُضيفت الصورة': 'Image added', 'تعذّر حفظ الصورة. حاول بصورة أصغر': 'Could not save the image. Try a smaller one',
+    'التسجيل الصوتي غير مدعوم في هذا المتصفح': 'Audio recording is not supported in this browser', 'اسمح للموقع باستعمال الميكروفون': 'Allow the site to use the microphone', 'إيقاف وحفظ': 'Stop and save', 'التسجيل طويل جداً': 'The recording is too long', 'حُفظ التسجيل': 'Recording saved', 'تعذّر حفظ التسجيل': 'Could not save the recording',
+    '🔍 البحث في ملاحظاتي': '🔍 Search my notes', 'بحث': 'Search', 'يبحث في كل ما كتبته في هذا الدرس: النصوص، الجداول، قوائم المهام، وخط يدك بالقلم.': 'Searches everything you wrote in this lesson: text, tables, to-do lists and your handwriting.',
+    'صفحة': 'Page', '📝 صفحة ملاحظات': '📝 Note page', 'نص': 'Text', 'جدول': 'Table', 'مهام': 'Tasks', '✍️ أقرأ خط يدك…': '✍️ Reading your handwriting…', 'خط يدك': 'Your handwriting', '(لقراءة خط يدك افتح مساعد Gemini مرة ثم أعد البحث)': '(to read your handwriting, open the Gemini assistant once, then search again)',
+    'إدراج في الصفحة': 'Insert on the page', 'صورة من المعرض': 'Photo from gallery', 'الكاميرا': 'Camera', 'تسجيل صوتي': 'Voice recording', 'ملصق (Sticky)': 'Sticky note', 'حجم الجدول': 'Table size', 'صفوف': 'Rows', 'أعمدة': 'Columns', 'إضافة': 'Add', 'اضغط على الصفحة لكتابة الملصق': 'Tap the page to write the sticky note', 'لون': 'Colour',
+    'القلم': 'Pen', 'قلم التظليل': 'Highlighter', 'الممحاة': 'Eraser', 'الكتابة بلوحة المفاتيح': 'Keyboard text', 'التحديد': 'Selection', 'شريط المراجعة': 'Review tape', 'أقلامي المفضّلة': 'My favourite pens', 'استعمال هذا القلم': 'Use this pen', 'حذف': 'Delete', '＋ حفظ القلم الحالي': '＋ Save current pen',
+    'الشفافية': 'Opacity', 'خط ينتهي بسهم ➝': 'Line ends with an arrow ➝', 'المسح بالشخبطة': 'Scribble to erase', '(شخبط فوق كلمة لمسحها)': '(scribble over a word to erase it)', 'تقويم الخطوط': 'Straighten lines', 'الكتابة بالقلم فقط': 'Write with the pen only', '(الإصبع يمرّر ولا يكتب، واليد لا تترك علامات)': '(the finger scrolls and does not write; your palm leaves no marks)',
+    'حساسية الضغط': 'Pressure sensitivity', 'أشكال مرتبة': 'Neat shapes', '(دائرة، مربع، مثلث)': '(circle, square, triangle)', 'لتحريك ما كتبته أو تكبيره أو تغيير لونه: اختر ✋ ثم اضغط على الخط، أو أحِطه بأداة التحديد ◌.': 'To move, resize or recolour what you wrote: choose ✋ then tap the stroke, or circle it with the selection tool ◌.',
+    'مسح الخط كاملاً': 'Erase whole stroke', 'مسح منطقة (جزء من الخط)': 'Erase area (part of a stroke)', 'حجم الممحاة': 'Eraser size', 'مسح التظليل فقط': 'Erase highlights only', 'مسح كل الكتابة في هذه الصفحة': 'Erase all writing on this page',
+    'اسحب فوق تعريف أو جواب لتغطيته. اضغط على الشريط لكشف ما تحته، واضغط مرة أخرى لإخفائه. مثالي للمراجعة والحفظ.': 'Drag over a definition or answer to cover it. Tap the tape to reveal it and tap again to hide it. Great for revision.',
+    '🙈 تغطية الكل': '🙈 Cover all', '👀 كشف الكل': '👀 Reveal all', 'لحذف شريط: حدّده بأداة التحديد ◌ ثم 🗑.': 'To delete a tape: select it with ◌ then 🗑.', '◌ رسم حر': '◌ Freehand', '▭ مستطيل': '▭ Rectangle', 'تضمين الأجزاء المحدّدة جزئياً': 'Include partly selected strokes',
+    'أحِط ما تريد، ثم: حرّكه، كبّره، دوّره، غيّر لونه أو سُمكه أو نوع القلم (✒️)، رتّبه في صف مستقيم (↔)، انسخه أو قصّه، أو حوّل خط يدك إلى نص.': 'Circle what you want, then move, resize, rotate, recolour, change its thickness or pen type, copy or cut it, or convert your handwriting to text.',
+    'خلفية النص': 'Text background', '(ملصق ملوّن مثل Sticky note)': '(coloured sticky note)', 'اضغط على الصفحة في المكان الذي تريد الكتابة فيه. لتغيير حجم نص مكتوب: اضغط عليه ثم': 'Tap the page where you want to type. To resize existing text: tap it, then', 'أو': 'or',
+    'قبل الصفحة 1': 'Before page 1', 'بعد الصفحة': 'After page', 'تُضاف صفحة فارغة خاصة بك': 'A blank page of your own is added', 'لتكتب فيها بالقلم أو بلوحة المفاتيح. تُحفظ في حسابك، ولا يراها غيرك، والدرس الأصلي لا يتغيّر.': 'to write on with the pen or keyboard. It is saved to your account, nobody else sees it, and the lesson does not change.',
+    'إعدادات صفحة الملاحظات': 'Note page settings', '⬆ قبل الصفحة السابقة': '⬆ Before the previous page', '⬇ بعد الصفحة التالية': '⬇ After the next page', 'حذف صفحة الملاحظات هذه': 'Delete this note page', 'اضغط مرة أخرى لتأكيد الحذف': 'Tap again to confirm', 'حُفظ القلم في المفضّلة': 'Pen saved to favourites', 'اضغط مرة أخرى للتأكيد': 'Tap again to confirm',
+    '✍️ القلم فقط يكتب؛ الإصبع للتمرير': '✍️ Only the pen writes; the finger scrolls', 'الإصبع يكتب أيضاً': 'The finger writes too', 'مساعد Gemini يُحمَّل… أعد المحاولة بعد لحظة': 'Gemini is loading… try again in a moment', 'هذه صفحة ملاحظاتك: استعمل أداة التحديد العادية': 'This is your note page: use the normal selection tool',
+    'مُسح بالشخبطة': 'Erased by scribble', 'مُسحت الكتابة. يمكنك استرجاعها من ▦ الصفحات ← سلة المحذوفات': 'Writing erased. Restore it from ▦ Pages → Bin',
+    '✂️ قصّ': '✂️ Cut', '─ أرفع': '─ Thinner', '━ أسمك': '━ Thicker', '⬆ إلى الأمام': '⬆ Bring forward', '⬇ إلى الخلف': '⬇ Send back', '🪣 تعبئة الشكل': '🪣 Fill shape', '✨ تنعيم الخط': '✨ Smooth strokes', '🧮 حل العملية الحسابية': '🧮 Solve the calculation', '✍️→Aa تحويل خط اليد إلى نص': '✍️→Aa Handwriting to text',
+    '↔ ترتيب الكتابة في صف مستقيم': '↔ Straighten writing into a row', '✒️ تغيير نوع القلم': '✒️ Change pen type', 'ترتيب في صف': 'Straighten', 'نوع القلم': 'Pen type', 'تغيير اللون': 'Change colour', 'تصغير': 'Smaller', 'تكبير': 'Bigger', 'المزيد': 'More', 'اسحب للتكبير والتصغير': 'Drag to resize',
+    'قُصّ. اضغط «لصق» حيث تريد': 'Cut. Tap “Paste” where you want', 'السُمك يخص خطوط القلم فقط': 'Thickness applies to pen strokes only', 'نُقل إلى الأمام': 'Brought forward', 'نُقل إلى الخلف': 'Sent back', 'أُزيلت التعبئة': 'Fill removed', '🪣 عُبّئ الشكل': '🪣 Shape filled', 'التعبئة للأشكال المغلقة (دائرة، مربع، مثلث)': 'Fill works on closed shapes (circle, square, triangle)', '✨ نُعّم الخط': '✨ Strokes smoothed',
+    'حدّد كتابة بالقلم أولاً': 'Select pen writing first', 'حدّد العملية المكتوبة بالقلم': 'Select the handwritten calculation', 'هذه الميزة تحتاج مساعد Gemini (افتحه مرة ثم أعد المحاولة)': 'This needs the Gemini assistant (open it once, then try again)', 'تحتاج الإنترنت': 'Needs the internet', '🧮 أحسب…': '🧮 Calculating…', 'تعذّر الحساب': 'Could not calculate', 'لم أتعرّف على عملية حسابية واضحة': 'No clear calculation recognised',
+    'حدّد سطراً أو أكثر من كتابتك بالقلم': 'Select one or more lines of your pen writing', 'الكتابة مستقيمة بالفعل': 'The writing is already straight', '✓ رُتّبت الكتابة في صف مستقيم': '✓ Writing straightened into rows', '✓ تغيّر نوع القلم': '✓ Pen type changed', 'نوع القلم يخص خطوط القلم فقط': 'Pen type applies to pen strokes only',
+    'ميزة التحويل تحتاج مساعد Gemini (افتحه مرة ثم أعد المحاولة)': 'Conversion needs the Gemini assistant (open it once, then try again)', 'التحويل يحتاج الإنترنت': 'Conversion needs the internet', '✍️ جارٍ التحويل إلى نص…': '✍️ Converting to text…', 'تعذّر التحويل:': 'Conversion failed:', 'لم أتعرّف على كتابة واضحة': 'No clear writing recognised', '✓ حُوّل خط اليد إلى نص. يمكنك تعديله بأداة الكتابة': '✓ Converted to text. Edit it with the text tool',
+    'جارٍ الحفظ…': 'Saving…', '✓ محفوظ': '✓ Saved', '⚠ امتلأت مساحة الملاحظات لهذا الدرس': '⚠ Note space for this lesson is full', '⚠ لم يُحفظ بعد، سأعيد المحاولة': '⚠ Not saved yet, retrying', 'تعذّرت قراءة النسخة': 'Could not read the version', '✓ استُرجعت النسخة': '✓ Version restored', 'تعذّر الاسترجاع': 'Restore failed',
+    '📱 محفوظ على هذا الجهاز': '📱 Saved on this device', '📱 محفوظ على الجهاز، سأرفعه لحسابك': '📱 Saved on the device; will upload to your account', 'جديد: يمكنك إضافة صفحات لملاحظاتك بين صفحات الدرس من هذا الزر.': 'New: add note pages between the lesson pages with this button.', 'فهمت': 'Got it',
+    'اكتب وارسم. اضغطه مرة ثانية للإعدادات: النوع، السُمك، اللون، الشفافية، الأقلام المفضّلة، الأشكال المرتبة، الكتابة بالقلم فقط.': 'Write and draw. Tap it again for settings: type, thickness, colour, opacity, favourites, neat shapes, pen-only writing.',
+    'ظلّل الأفكار المهمة. تظهر لاحقاً في صفحة «مراجعتي».': 'Highlight key ideas. They appear later in “My review”.', 'امسح خطاً كاملاً أو جزءاً منه. يمكنك أيضاً الشخبطة فوق كلمة بالقلم، أو الكتابة وزر قلم S Pen مضغوط لتمسح.': 'Erase a whole stroke or part of it. You can also scribble over a word with the pen. The S Pen button erases too.',
+    'أحِط ما كتبت لتحريكه، تكبيره، تدويره، تلوينه، تغيير نوع قلمه، ترتيبه في صف مستقيم، نسخه، تحويله إلى نص، أو حل عملية حسابية.': 'Circle your writing to move, resize, rotate, recolour, change pen type, straighten, copy, convert to text, or solve a calculation.',
+    'اضغط على الصفحة واكتب. غيّر الحجم والخط واللون والمحاذاة من الشريط فوق النص.': 'Tap the page and type. Change size, font, colour and alignment from the bar above the text.', 'تحديد نص الدرس': 'Select lesson text', 'حدّد سطراً من الدرس لنسخه أو البحث عنه في Google أو سؤال Gemini.': 'Select a line of the lesson to copy it, search Google or ask Gemini.',
+    'غطِّ جواباً أو تعريفاً، ثم اضغط على الشريط لكشفه. ممتاز للحفظ.': 'Cover an answer or definition, then tap the tape to reveal it. Great for memorising.', 'إدراج': 'Insert', 'صورة، كاميرا، تسجيل صوتي، جدول، قائمة مهام، ملصق، صفحة ملاحظات.': 'Photo, camera, voice recording, table, to-do list, sticky note, note page.',
+    'المسطرة': 'Ruler', 'خطوط مستقيمة تماماً. حرّكها ودوّرها من طرفيها.': 'Perfectly straight lines. Move it and rotate it from its ends.', 'كل الصفحات': 'All pages', 'صفحات مصغّرة، علامات ⭐، سلة المحذوفات، ونسخ سابقة من ملاحظاتك.': 'Thumbnails, ⭐ bookmarks, the bin, and earlier versions of your notes.',
+    'البحث': 'Search', 'ابحث في كل ما كتبته، حتى خط يدك.': 'Search everything you wrote, even your handwriting.', 'اسأل Gemini عن الصفحة التي تقرؤها.': 'Ask Gemini about the page you are reading.', 'مؤشر الليزر': 'Laser pointer', 'للشرح لزملائك؛ يختفي وحده.': 'For explaining to classmates; it fades by itself.', 'اليد': 'Hand',
+    'التمرير. اضغط على خط أو صورة أو نص لتحديده وتحريكه وتكبيره. للتكبير والتصغير: باعد أو قرّب إصبعين كما في الصور.': 'Scroll. Tap a stroke, image or text to select, move and resize it. Pinch with two fingers to zoom.', '؟ الأدوات': '? Tools', 'أزل علامة ✓ لإخفاء أداة لا تستعملها من الشريط.': 'Untick ✓ to hide a tool you do not use from the bar.', 'دائماً': 'Always',
+    '▶ الجولة التعريفية': '▶ Guided tour', '⚑ أبلغ عن خطأ في هذه الصفحة': '⚑ Report a mistake on this page', '✏️ القلم: اكتب على الدرس. اضغطه مرة ثانية لاختيار النوع واللون والسُمك.': '✏️ Pen: write on the lesson. Tap it again to choose type, colour and thickness.',
+    '✋ اليد: للتمرير. واضغط على أي شيء كتبته لتحريكه أو تكبيره أو تدويره.': '✋ Hand: scroll. Tap anything you wrote to move, resize or rotate it.', '＋ إدراج: صورة، كاميرا، تسجيل صوتي، جدول، قائمة مهام…': '＋ Insert: photo, camera, voice recording, table, to-do list…', '📝 أضف صفحة فارغة لملاحظاتك بين صفحات الدرس.': '📝 Add a blank note page between the lesson pages.',
+    '؟ هنا شرح كل أداة، ويمكنك إخفاء الأدوات التي لا تحتاجها. ملاحظاتك تُحفظ تلقائياً في حسابك.': '? Here each tool is explained, and you can hide the ones you do not need. Your notes are saved to your account automatically.', 'تخطي': 'Skip', 'ابدأ': 'Start', 'التالي': 'Next',
+    '📏 حرّك المسطرة، ودوّرها من طرفيها. القلم بجانبها يرسم خطاً مستقيماً': '📏 Move the ruler and rotate it from its ends. The pen draws straight along it', '▦ كل الصفحات': '▦ All pages', '★ إزالة العلامة من الصفحة الحالية': '★ Remove bookmark from this page', '☆ علّم الصفحة الحالية': '☆ Bookmark this page',
+    '🕘 نسخ سابقة': '🕘 Earlier versions', 'ملاحظات': 'Notes', 'لا توجد صفحات معلَّمة بعد.': 'No bookmarked pages yet.', 'عنصر': 'items', 'استرجاع': 'Restore', 'حذف نهائي': 'Delete forever', 'تُحذف نهائياً تلقائياً بعد 30 يوماً.': 'Deleted forever automatically after 30 days.', 'السلة فارغة.': 'The bin is empty.', 'جارٍ التحميل…': 'Loading…',
+    'استرجاع هذه النسخة': 'Restore this version', 'نسخة تلقائية كل يوم على هذا الجهاز (آخر الأيام). الاسترجاع يحفظ نسختك الحالية أولاً.': 'An automatic daily copy on this device (recent days). Restoring saves your current version first.', 'لا توجد نسخ بعد على هذا الجهاز.': 'No versions on this device yet.',
+    'تأكيد؟': 'Confirm?', 'اضغط للتأكيد': 'Tap to confirm', 'أُزيلت العلامة': 'Bookmark removed', '⭐ عُلّمت الصفحة': '⭐ Page bookmarked', 'الخروج من ملء الشاشة': 'Exit full screen', 'ملء الشاشة': 'Full screen', 'ملاحظاتك مخفية مؤقتاً (اضغط 🙈 لإظهارها)': 'Your notes are hidden (tap 🙈 to show them)', 'ملاحظاتك ظاهرة': 'Your notes are visible',
+    'الصفحة': 'Page', 'التكبير': 'Zoom', 'إخفاء ملاحظاتي': 'Hide my notes', 'إخفاء/إظهار ملاحظاتي لرؤية الدرس نظيفاً': 'Hide/show my notes to see the lesson clean', 'ملء الشاشة (Plein écran)': 'Full screen', 'أدوات الكتابة': 'Writing tools', 'تراجع': 'Undo', 'إعادة': 'Redo', 'إغلاق': 'Close',
+    'إضافة صفحة فارغة خاصة بك بعد الصفحة الحالية لتكتب فيها ملاحظاتك': 'Add a blank page of your own after the current page for your notes', 'إعدادات صفحة الملاحظات (اللون، النوع، الحذف)': 'Note page settings (colour, type, delete)', 'لون آخر': 'Other colour',
+    'لغة المحرر': 'Editor language', 'العربية': 'العربية', 'الاسم': 'Name'
+  };
+  const EN_RX = [[/^صفحة (\d+)$/, 'Page $1'], [/^بعد الصفحة (\d+)$/, 'After page $1'], [/^🗑 سلة المحذوفات \((\d+)\)$/, '🗑 Bin ($1)'], [/^⭐ المعلَّمة فقط \((\d+)\)$/, '⭐ Bookmarked only ($1)'], [/^لا توجد نتيجة لـ «(.*)»$/, 'No result for “$1”'], [/^(.*) · صفحة ملاحظات$/, '$1 · Note page']];
+  const AR_RE = /[؀-ۿ]/;
+  function enOf(t) {
+    const k = t.trim(); if (!k || !AR_RE.test(k)) return null;
+    let v = EN[k]; if (v == null) { for (const r of EN_RX) if (r[0].test(k)) { v = k.replace(r[0], r[1]); break; } }
+    return v == null ? null : t.replace(k, v);
+  }
+  function trNode(n) {
+    if (st.lang !== 'en' || !n) return;
+    if (n.nodeType === 3) { const v = enOf(n.nodeValue); if (v != null) n.nodeValue = v; return; }
+    if (n.nodeType !== 1) return;
+    ['title', 'aria-label', 'placeholder'].forEach((a) => { const x = n.getAttribute && n.getAttribute(a); if (x) { const v = enOf(x); if (v != null) n.setAttribute(a, v); } });
+    const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let c; while ((c = w.nextNode())) { if (c.nodeType === 3) { const v = enOf(c.nodeValue); if (v != null) c.nodeValue = v; } else ['title', 'aria-label', 'placeholder'].forEach((a) => { const x = c.getAttribute(a); if (x) { const v = enOf(x); if (v != null) c.setAttribute(a, v); } }); }
+    if (n.matches && n.matches('.pvpop,.pvtoast,.pvtour,.pvselbox')) n.dir = 'ltr';
+  }
+  let langMO = null;
+  function applyLang() {
+    PV.classList.toggle('en', st.lang === 'en');
+    if (langMO) { langMO.disconnect(); langMO = null; }
+    if (st.lang !== 'en') return;
+    trNode(root); POP.dir = 'ltr';
+    langMO = new MutationObserver((ms) => { if (dead) { langMO.disconnect(); return; } ms.forEach((m) => { if (m.type === 'characterData') trNode(m.target); else m.addedNodes.forEach((x) => { if (x.nodeType === 3 || root.contains(x) || (x.classList && x.classList.contains('pvtour'))) trNode(x); }); }); });
+    langMO.observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  function setLang(l) {
+    if (l === st.lang) return; st.lang = l; keepLS();
+    toast(l === 'en' ? 'English ✓' : 'العربية ✓');
+    if (l === 'en') applyLang(); else setTimeout(() => location.reload(), 600);   // العودة للعربية: إعادة رسم الواجهة الأصلية
+  }
+
   /* ---------- شرح الأدوات + تخصيص الشريط + الجولة التعريفية ---------- */
   const TOOLS_HELP = [
     ['pen', I.pen, 'القلم', 'اكتب وارسم. اضغطه مرة ثانية للإعدادات: النوع، السُمك، اللون، الشفافية، الأقلام المفضّلة، الأشكال المرتبة، الكتابة بالقلم فقط.', 0],
     ['hl', I.hl, 'قلم التظليل', 'ظلّل الأفكار المهمة. تظهر لاحقاً في صفحة «مراجعتي».', 1],
-    ['er', I.er, 'الممحاة', 'امسح خطاً كاملاً أو جزءاً منه. يمكنك أيضاً الشخبطة فوق كلمة بالقلم لمسحها.', 0],
-    ['lasso', I.lasso, 'التحديد', 'أحِط ما كتبت لتحريكه، تكبيره، تدويره، تلوينه، نسخه، تحويله إلى نص، أو حل عملية حسابية.', 1],
+    ['er', I.er, 'الممحاة', 'امسح خطاً كاملاً أو جزءاً منه. يمكنك أيضاً الشخبطة فوق كلمة بالقلم، أو الكتابة وزر قلم S Pen مضغوط لتمسح.', 0],
+    ['lasso', I.lasso, 'التحديد', 'أحِط ما كتبت لتحريكه، تكبيره، تدويره، تلوينه، تغيير نوع قلمه، ترتيبه في صف مستقيم، نسخه، تحويله إلى نص، أو حل عملية حسابية.', 1],
     ['text', I.text, 'الكتابة بلوحة المفاتيح', 'اضغط على الصفحة واكتب. غيّر الحجم والخط واللون والمحاذاة من الشريط فوق النص.', 1],
     ['sel', I.sel || I.text, 'تحديد نص الدرس', 'حدّد سطراً من الدرس لنسخه أو البحث عنه في Google أو سؤال Gemini.', 1],
     ['tape', I.tape, 'شريط المراجعة', 'غطِّ جواباً أو تعريفاً، ثم اضغط على الشريط لكشفه. ممتاز للحفظ.', 1],
@@ -1656,7 +1813,7 @@ export function mountPdf(root, o) {
     ['find', I.search, 'البحث', 'ابحث في كل ما كتبته، حتى خط يدك.', 1],
     ['ai', '✨', 'Gemini', 'اسأل Gemini عن الصفحة التي تقرؤها.', 1],
     ['laser', I.laser, 'مؤشر الليزر', 'للشرح لزملائك؛ يختفي وحده.', 1],
-    ['', I.hand, 'اليد', 'التمرير. اضغط على خط أو صورة أو نص لتحديده وتحريكه وتكبيره.', 0]
+    ['', I.hand, 'اليد', 'التمرير. اضغط على خط أو صورة أو نص لتحديده وتحريكه وتكبيره. للتكبير والتصغير: باعد أو قرّب إصبعين كما في الصور.', 0]
   ];
   function syncBar() {
     const H = st.hideT || [];
@@ -1669,9 +1826,11 @@ export function mountPdf(root, o) {
     POP.innerHTML = '<div class="pvph"><b>؟ الأدوات</b><button type="button" class="pvx0" data-pop="close" aria-label="إغلاق">' + I.x + '</button></div>' +
       '<p class="pvhint" style="margin-top:0">أزل علامة ✓ لإخفاء أداة لا تستعملها من الشريط.</p><div class="pvhelpl">' +
       TOOLS_HELP.filter((t) => t[0] !== 'sel' || ch.pdfT).map((t) => '<label class="pvhi"><span class="ic">' + t[1] + '</span><span class="tx"><b>' + t[2] + '</b><small>' + t[3] + '</small></span>' + (t[4] ? '<input type="checkbox" data-hidet="' + t[0] + '"' + ((st.hideT || []).indexOf(t[0]) < 0 ? ' checked' : '') + '>' : '<i class="fix">دائماً</i>') + '</label>').join('') + '</div>' +
+      '<p class="pvnl">لغة المحرر · Language</p><div class="pvseg pvlang"><button type="button" data-plang="ar" class="' + (st.lang !== 'en' ? 'on' : '') + '">العربية</button><button type="button" data-plang="en" class="lat' + (st.lang === 'en' ? ' on' : '') + '">English</button></div>' +
       '<div class="pvseg"><button type="button" data-tour>▶ الجولة التعريفية</button><button type="button" data-rep>⚑ أبلغ عن خطأ في هذه الصفحة</button></div>';
     POP.dataset.for = 'help'; POP.hidden = false; POP.classList.add('wide');
     POP.querySelector('[data-tour]').addEventListener('click', () => { closePop(); tour(0); });
+    POP.querySelectorAll('[data-plang]').forEach((b) => b.addEventListener('click', () => { POP.querySelectorAll('[data-plang]').forEach((x) => x.classList.toggle('on', x === b)); setLang(b.dataset.plang); }));
     POP.querySelector('[data-rep]').addEventListener('click', () => { const pg = pages[cur]; closePop(); if (window.__gcReport) window.__gcReport({ kind: 'pdf', label: ch.ar + ' · PDF · ' + (pg && pg.li != null ? 'صفحة ' + (pg.li + 1) : 'صفحة ملاحظات'), href: '#/c/' + ch.id + '/pdf/' + (pg && pg.li != null ? pg.li + 1 : 1) }); });
   }
   const TOUR = [
@@ -1695,7 +1854,7 @@ export function mountPdf(root, o) {
     tourEl.querySelector('[data-tnext]').addEventListener('click', () => tour(i + 1));
     tourEl.querySelector('[data-tskip]').addEventListener('click', () => tour(TOUR.length));
   }
-  syncBar();
+  syncBar(); syncZoomSel(); applyLang();
   (() => { let seen = false; try { seen = !!localStorage.getItem('gueschemi.pvtour'); } catch (e) {} if (!seen) setTimeout(() => { if (!dead) { hideHint(); tour(0); } }, 900); })();
 
   /* ---------- المسطرة (مثل Apple Notes) ---------- */

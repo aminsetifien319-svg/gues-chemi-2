@@ -1608,3 +1608,12 @@ body.pdfmode .aifab{display:none}
 .opts .opt.none{max-width:none}
 .nonenote{margin-top:10px;padding:10px 14px;border-radius:12px;background:#fff6dd;color:#6b4a00;font-size:13.5px;line-height:1.8;border:1px dashed #e0b84a}
 html[data-theme="dark"] .nonenote{background:#3a2b0e;color:#f1c66d;border-color:#7a5a1a}
+/* v94: نوع القلم للتحديد + لغة المحرر */
+.pvselkinds{position:absolute;top:-44px;left:50%;transform:translate(-50%,-100%);display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#1f2328;border-radius:10px;padding:6px;min-width:240px;box-shadow:0 4px 14px rgba(0,0,0,.3);z-index:3}
+.pvselkinds[hidden]{display:none}
+.pvselkinds button{border:0;border-radius:8px;background:#30343a;color:#fff;font:600 12.5px Cairo,sans-serif;padding:8px 6px;cursor:pointer}
+.pvselbox.low .pvselkinds,.pvselbox.mlow .pvselkinds{top:calc(100% + 58px);transform:translateX(-50%)}
+.pvselbox.rotating .pvselkinds{display:none}
+.pv.en .pvpop,.pv.en .pvselbox .pvselmore,.pv.en .pvselkinds{direction:ltr;text-align:left}
+.pvlang{margin-bottom:8px}
+.mailbox{font-size:17px;font-weight:700;background:rgba(127,127,127,.12);border-radius:10px;padding:10px 12px;word-break:break-all}

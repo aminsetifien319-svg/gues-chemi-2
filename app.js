@@ -3,10 +3,10 @@ import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
   YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport
-} from './firebase.js?v=91';
-import { mountPdf } from './pdfv.js?v=91';
-import { fmt, typeset } from './rich.js?v=91';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=91';
+} from './firebase.js?v=95';
+import { mountPdf } from './pdfv.js?v=95';
+import { fmt, typeset } from './rich.js?v=95';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=95';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -174,18 +174,18 @@ function gate(inner) {
 const acts = (a) => '<p class="acts">' + a + '</p>';
 function gLogin(msg) {
   if (configMissing) return gate('<h1>الموقع غير مُهيّأ بعد</h1><p>الصق إعدادات Firebase في الملف <b class="lat">firebase-config.js</b>.</p>');
-  gate('<h1>' + YEAR_AR + ' صيدلة</h1><p>الدروس والكيسيام متاحة للطلبة المقبولين فقط. سجّل الدخول بحساب Google.</p>' +
+  gate('<h1>' + (YEAR_EXPLICIT ? YEAR_AR + ' صيدلة' : 'دروس الصيدلة') + '</h1><p>الدروس والكيسيام متاحة للطلبة المقبولين فقط. سجّل الدخول بحساب Google.</p>' +
     (msg ? '<p class="err" role="alert">' + esc(msg) + '</p>' : '') +
     acts('<button type="button" class="btn pri g" data-act="login"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>الدخول بحساب Google</button>'));
 }
+// لا طلبات وصول من الموقع: الطالب يراسل المشرف ببريده، والمشرف يضيفه يدوياً في صفحة الإدارة (للسنة الصحيحة)
 function gRequest(u) {
-  gate('<h1>مرحباً ' + esc((u.name || '').split(' ')[0]) + '</h1><p>حسابك <bdi class="lat">' + esc(u.email) + '</bdi> غير مقبول بعد في <b>' + YEAR_AR + '</b>. أرسل طلب وصول ليراجعه المشرف.</p>' + otherYearNote() +
-    acts('<button type="button" class="btn pri" data-act="request">إرسال طلب الوصول (' + YEAR_AR + ')</button><button type="button" class="btn" data-act="logout">خروج</button>'));
+  gate('<h1>مرحباً ' + esc((u.name || '').split(' ')[0]) + '</h1><p>حسابك غير مفعّل بعد. للاشتراك في الموقع راسل المشرف وأرسل له بريدك هذا، واذكر سنتك (الأولى أو الثانية صيدلة):</p>' +
+    '<p class="mailbox"><bdi class="lat" dir="ltr">' + esc(u.email) + '</bdi></p>' + otherYearNote() +
+    acts('<button type="button" class="btn pri" data-act="copymail" data-mail="' + esc(u.email) + '">📋 نسخ البريد</button><button type="button" class="btn" data-act="recheck">تحقّق من جديد</button><button type="button" class="btn" data-act="logout">خروج</button>') +
+    '<p class="small">بعد أن يفعّل المشرف حسابك، اضغط «تحقّق من جديد».</p>');
 }
-function gPending(u) {
-  gate('<h1>طلبك قيد المراجعة</h1><p>أُرسل طلب الحساب <bdi class="lat">' + esc(u.email) + '</bdi> لـ<b>' + YEAR_AR + '</b>. ستتمكن من الدخول عندما يقبله المشرف.</p>' + otherYearNote() +
-    acts('<button type="button" class="btn pri" data-act="recheck">تحقّق من جديد</button><button type="button" class="btn" data-act="logout">خروج</button>'));
-}
+const gPending = gRequest;
 function otherYearNote() { return OTHER_OK ? '<p class="small">حسابك مقبول في <b>' + OTHER_AR + '</b>: <a href="?y=' + OTHER_Y + '">افتح ' + OTHER_AR + ' ←</a></p>' : ''; }
 function gDevices(d) {
   const left = swapLeft(d), can = left === 0;
@@ -224,7 +224,7 @@ window.addEventListener('appinstalled', () => { installEvt = null; renderUser();
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); }); }
 
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 93;
+const APP_V = 95;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -367,7 +367,7 @@ async function onUser(u) {
     const acc = await getAccess(u.email);
     OTHER_OK = acc === 'admin' ? true : await hasYear(u.email, OTHER_Y);
     // الطالب غير مقبول في هذه السنة لكنه مقبول في الأخرى، ولم يفتح رابط سنة محددة: نوجّهه لسنته
-    if (acc !== 'admin' && acc !== 'allowed' && OTHER_OK && !YEAR_EXPLICIT) { switchYear(OTHER_Y); return; }
+    if (acc !== 'admin' && acc !== 'allowed' && OTHER_OK) { switchYear(OTHER_Y); return; }
     if (acc === 'admin' || acc === 'allowed') {
       isAdmin = (acc === 'admin');
       if (!isAdmin) { const dv = await checkDevice(); if (!dv.ok) return gDevices(dv.d); }
@@ -1001,7 +1001,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=91').then((m) => m.mountAI({
+  import('./ai.js?v=95').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)
@@ -1787,7 +1787,7 @@ document.addEventListener('click', async (e) => {
     const act = a.dataset.act;
     if (act === 'login') { try { await signIn(); } catch (err) { if (!(err && err.code === 'auth/popup-closed-by-user')) gLogin(friendly(err)); } }
     else if (act === 'logout') { if (unwatch) { unwatch(); unwatch = null; } pendingM = null; if (pushTimer) await push(); clearInterval(tick); quizSel = {}; revRes = {}; revLists = {}; IDX = null; Object.keys(TXT).forEach((k) => delete TXT[k]); Object.keys(FCD).forEach((k) => delete FCD[k]); Object.keys(FCARDS).forEach((k) => delete FCARDS[k]); FS = null; wmUrl = ''; ready = false; cloud = 'off'; await signOutUser(); }
-    else if (act === 'request') { a.disabled = true; try { await sendRequest(me); gPending(me); } catch (err) { gError(friendly(err)); } }
+    else if (act === 'copymail') { const m = a.dataset.mail || ''; const done = () => { a.textContent = '✓ نُسخ البريد'; setTimeout(() => { if (a.isConnected) a.textContent = '📋 نسخ البريد'; }, 2500); }; try { await navigator.clipboard.writeText(m); done(); } catch (e2) { const ta = document.createElement('textarea'); ta.value = m; ta.style.cssText = 'position:fixed;top:-100px;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e3) {} ta.remove(); } }
     else if (act === 'recheck') onUser(me);
     else if (act === 'dlall') downloadAll();
     else if (act === 'report') reportBox({ kind: a.dataset.kind, label: a.dataset.label, href: a.dataset.href });

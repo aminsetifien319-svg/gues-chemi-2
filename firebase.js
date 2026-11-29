@@ -1,13 +1,13 @@
 // طبقة الاتصال بـ Firebase: الدخول بحساب Google وقراءة/كتابة Firestore.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
-  getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut
+  getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signInWithCredential, signOut
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, CACHE_SIZE_UNLIMITED,
   doc, getDoc, getDocFromCache, getDocFromServer, onSnapshot, getDocs, setDoc, deleteDoc, collection, serverTimestamp, writeBatch, query, orderBy, limit
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import * as CFG from './firebase-config.js?v=91';
+import * as CFG from './firebase-config.js?v=95';
 const firebaseConfig = CFG.firebaseConfig;
 
 export const configMissing = !firebaseConfig.apiKey || String(firebaseConfig.apiKey).indexOf('PASTE') === 0;
@@ -62,7 +62,33 @@ export function watchUser(cb) {
   });
 }
 
+/* سفاري (آيفون/آيباد/ماك) يمنع تخزين صفحة الدخول التابعة لـ firebaseapp.com، فيفشل الدخول ويرجع الطالب للصفحة.
+   الحل: الدخول بنافذة Google الرسمية (Google Identity Services) ثم تمرير المفتاح لـ Firebase. يحتاج googleClientId في firebase-config.js */
+const UA = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+const isWebKit = /iPad|iPhone|iPod/.test(UA) || (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || (/safari/i.test(UA) && !/chrome|chromium|crios|fxios|edg|android/i.test(UA));
+const useGis = () => !!CFG.googleClientId && isWebKit && !configMissing;
+let gisP = null;
+function gisLoad() {
+  if (!gisP) gisP = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true; sc.onload = () => res(); sc.onerror = () => { gisP = null; rej(new Error('gsi')); }; document.head.appendChild(sc); });
+  return gisP;
+}
+if (typeof document !== 'undefined' && useGis()) gisLoad().catch(() => {});   // نحمّلها مسبقاً: سفاري يمنع النافذة إن لم تُفتح فور الضغط
+const gisErr = (msg, code) => Object.assign(new Error(msg), { code: code });
+function gisSignIn() {
+  return new Promise((resolve, reject) => {
+    const tc = window.google.accounts.oauth2.initTokenClient({
+      client_id: CFG.googleClientId, scope: 'openid email profile', prompt: 'select_account',
+      callback: (r) => {
+        if (!r || r.error || !r.access_token) { reject(gisErr((r && (r.error_description || r.error)) || 'تعذّر الدخول', 'auth/gis-' + ((r && r.error) || 'failed'))); return; }
+        signInWithCredential(auth, GoogleAuthProvider.credential(null, r.access_token)).then(() => resolve(), reject);
+      },
+      error_callback: (e) => { const t = e && e.type; reject(t === 'popup_closed' ? gisErr('closed', 'auth/popup-closed-by-user') : gisErr(t === 'popup_failed_to_open' ? 'اسمح بالنوافذ المنبثقة (Pop-ups) في سفاري ثم أعد المحاولة.' : 'تعذّر الدخول: ' + (t || ''), 'auth/gis-' + (t || 'error'))); }
+    });
+    tc.requestAccessToken();
+  });
+}
 export async function signIn() {
+  if (useGis() && window.google && window.google.accounts && window.google.accounts.oauth2) return gisSignIn();
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   try {

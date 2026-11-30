@@ -1791,7 +1791,8 @@ export function mountPdf(root, o) {
   function enOf(t) {
     const k = t.trim(); if (!k || !AR_RE.test(k)) return null;
     let v = EN[k]; if (v == null) { for (const r of EN_RX) if (r[0].test(k)) { v = k.replace(r[0], r[1]); break; } }
-    return v == null ? null : t.replace(k, v);
+    if (v == null || v === k) return null;   // لا نغيّر نصاً لا يتغير (كان «العربية» يُعاد كتابته بلا نهاية فيتجمّد المحرر)
+    const out = t.replace(k, v); return out === t ? null : out;
   }
   function trNode(n) {
     if (st.lang !== 'en' || !n) return;

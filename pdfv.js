@@ -34,7 +34,7 @@ export function mountPdf(root, o) {
   const ch = o.ch, ids = ch.pdf, N = ids.length, R = ch.pdfR || [];
   const esc = o.esc;
   let LS = {}; try { LS = JSON.parse(localStorage.getItem('gueschemi.pvtools') || '{}') || {}; } catch (e) {}
-  const st = Object.assign({ tool: '', kind: 'pen', pc: PEN_COLS[5], pw: 6, hc: HL_COLS[0], hw: 22, emode: 'stroke', ehl: false, straight: false, neat: false, press: true, penOnly: false, hideT: [], po: 100, arrow: false, scratch: true, tpc: '#f59e0b', bm: 0, lmode: 'free', lpart: false, esz: 16, fav: [], tz: 16, tc: '#111827', zoom: 1, tone: 'white', lang: 'ar' }, LS);
+  const st = Object.assign({ tool: '', kind: 'pen', pc: PEN_COLS[5], pw: 6, hc: HL_COLS[0], hw: 22, emode: 'stroke', ehl: false, straight: false, neat: false, press: true, penOnly: false, hideT: [], po: 100, arrow: false, scratch: true, tpc: '#f59e0b', bm: 0, lmode: 'free', lpart: false, esz: 16, fav: [], tz: 16, tc: '#111827', zoom: 1, tone: 'white', lang: 'ar', qe: true, qx: 0.92, qy: 0.62, qPrev: 'pen' }, LS);
   st.tool = '';
   const keepLS = () => { try { const c = Object.assign({}, st); delete c.tool; localStorage.setItem('gueschemi.pvtools', JSON.stringify(c)); } catch (e) {} };
 
@@ -760,9 +760,35 @@ export function mountPdf(root, o) {
     st.tool = t;
     if (t === 'sel') loadTX();
     PV.dataset.tool = t;
+    syncQE();
     BAR.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === t));
     document.activeElement && document.activeElement.blur && document.activeElement.blur();
   }
+  /* زر عائم للتبديل السريع قلم ⇄ ممحاة (بديل زر S Pen الذي لا تُرسله أجهزة Samsung للمتصفح) */
+  var QE = document.createElement('button'); QE.type = 'button'; QE.className = 'pvqe'; QE.setAttribute('aria-label', 'قلم / ممحاة'); QE.title = 'قلم ⇄ ممحاة (اسحبه لتغيير مكانه)';
+  document.body.appendChild(QE);
+  function placeQE() { const w = window.innerWidth, h = window.innerHeight, sz = 56; QE.style.left = Math.round(Math.min(w - sz - 6, Math.max(6, st.qx * w - sz / 2))) + 'px'; QE.style.top = Math.round(Math.min(h - sz - 6, Math.max(70, st.qy * h - sz / 2))) + 'px'; }
+  function syncQE() {
+    if (!QE) return; const t = st.tool, show = st.qe && (t === 'pen' || t === 'hl' || t === 'er');
+    QE.hidden = !show; if (!show) return;
+    QE.classList.toggle('er', t === 'er');
+    QE.innerHTML = t === 'er' ? I.er : (st.qPrev === 'hl' ? I.hl : I.pen);
+    placeQE();
+  }
+  (() => {
+    let d = null;
+    QE.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); d = { x: e.clientX, y: e.clientY, moved: false }; try { QE.setPointerCapture(e.pointerId); } catch (x) {} });
+    QE.addEventListener('pointermove', (e) => { if (!d) return; if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return; d.moved = true; st.qx = e.clientX / window.innerWidth; st.qy = e.clientY / window.innerHeight; placeQE(); });
+    QE.addEventListener('pointerup', (e) => {
+      if (!d) return; const m = d.moved; d = null; e.stopPropagation();
+      if (m) { keepLS(); return; }
+      if (st.tool === 'er') setTool(st.qPrev === 'hl' ? 'hl' : 'pen'); else { st.qPrev = st.tool; keepLS(); setTool('er'); }
+      try { navigator.vibrate && navigator.vibrate(10); } catch (x) {}
+    });
+    QE.addEventListener('pointercancel', () => { d = null; });
+    QE.addEventListener('click', (e) => e.stopPropagation());
+    window.addEventListener('resize', () => { if (!QE.hidden) placeQE(); });
+  })();
   function paintDots() {
     const d = (t, c) => { const b = BAR.querySelector('[data-tool="' + t + '"] .dot'); if (b) b.style.background = c; };
     d('pen', st.pc); d('hl', st.hc); d('text', st.tc);
@@ -780,6 +806,7 @@ export function mountPdf(root, o) {
         '<label class="pvtog"><span>خط ينتهي بسهم ➝</span><input type="checkbox" data-arrow' + (st.arrow ? ' checked' : '') + '><i></i></label>' +
         '<label class="pvtog"><span>المسح بالشخبطة <small>(شخبط فوق كلمة لمسحها)</small></span><input type="checkbox" data-scratch' + (st.scratch !== false ? ' checked' : '') + '><i></i></label>' +
         '<label class="pvtog"><span>تقويم الخطوط</span><input type="checkbox" data-straight' + (st.straight ? ' checked' : '') + '><i></i></label>' +
+        '<label class="pvtog"><span>زر عائم قلم ⇄ ممحاة <small>(لمسة واحدة للمسح، واسحبه لتغيير مكانه)</small></span><input type="checkbox" data-qe' + (st.qe ? ' checked' : '') + '><i></i></label>' +
         '<label class="pvtog"><span>الكتابة بالقلم فقط <small>(الإصبع يمرّر ولا يكتب، واليد لا تترك علامات)</small></span><input type="checkbox" data-penonly' + (st.penOnly ? ' checked' : '') + '><i></i></label>' +
         '<label class="pvtog"><span>حساسية الضغط <small>(S Pen / Apple Pencil)</small></span><input type="checkbox" data-press' + (st.press !== false ? ' checked' : '') + '><i></i></label>' +
         '<label class="pvtog"><span>أشكال مرتبة <small>(دائرة، مربع، مثلث)</small></span><input type="checkbox" data-neat' + (st.neat ? ' checked' : '') + '><i></i></label>' + sw(PEN_COLS, st.pc, 'pc') +
@@ -873,6 +900,7 @@ export function mountPdf(root, o) {
     else if (t.hasAttribute('data-straight')) st.straight = t.checked;
     else if (t.hasAttribute('data-neat')) st.neat = t.checked;
     else if (t.hasAttribute('data-press')) st.press = t.checked;
+    else if (t.hasAttribute('data-qe')) { st.qe = t.checked; keepLS(); syncQE(); }
     else if (t.hasAttribute('data-penonly')) { st.penOnly = t.checked; toast(t.checked ? '✍️ القلم فقط يكتب؛ الإصبع للتمرير' : 'الإصبع يكتب أيضاً'); }
     else if (t.dataset.hidet) { const k = t.dataset.hidet; st.hideT = (st.hideT || []).filter((x) => x !== k); if (!t.checked) st.hideT.push(k); syncBar(); }
     else if (t.hasAttribute('data-arrow')) st.arrow = t.checked;
@@ -1997,6 +2025,7 @@ export function mountPdf(root, o) {
     window.__gcPdfCtx = null;
     if (tourEl) { tourEl.remove(); tourEl = null; }
     if (RUL) { RUL.el.remove(); RUL = null; }
+    QE.remove();
     document.removeEventListener('fullscreenchange', onFsChange); document.removeEventListener('webkitfullscreenchange', onFsChange);
     if (document.body.classList.contains('pvfull')) { document.body.classList.remove('pvfull'); document.documentElement.style.removeProperty('--top'); if (fsEl()) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} } }
     flush();

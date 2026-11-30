@@ -1654,3 +1654,9 @@ html[data-theme="dark"] .nonenote{background:#3a2b0e;color:#f1c66d;border-color:
 .pvtop{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--bg)}
 .pvp canvas{will-change:auto}
 .pvpt{position:fixed;z-index:70;left:50%;top:calc(var(--top,56px) + 60px);transform:translateX(-50%);background:rgba(17,24,39,.92);color:#fff;padding:8px 14px;border-radius:10px;font:600 13px/1.5 monospace;max-width:calc(100vw - 20px);text-align:center;cursor:pointer}
+/* زر عائم قلم ⇄ ممحاة */
+.pvqe{position:fixed;z-index:57;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:rgba(37,99,235,.92);color:#fff;border:3px solid #fff;box-shadow:0 6px 18px rgba(0,0,0,.3);touch-action:none;cursor:pointer;padding:0;-webkit-user-select:none;user-select:none}
+.pvqe svg{width:26px;height:26px}
+.pvqe.er{background:rgba(220,38,38,.92)}
+.pvqe[hidden]{display:none}
+.pvqe svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}

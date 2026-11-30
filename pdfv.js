@@ -78,7 +78,7 @@ export function mountPdf(root, o) {
         if (!p.on) { p.on = true; sizePage(p); }
       } else if (p.on) { p.on = false; p.cv.width = p.cv.height = 0; p.base.width = p.base.height = 0; }
     });
-  }, { rootMargin: '900px 0px' });
+  }, { rootMargin: '500px 0px' });
   const ro = new ResizeObserver(() => pages.forEach((p) => { p.fig.style.setProperty('--pw', p.fig.clientWidth + 'px'); if (p.on) sizePage(p); }));
   ro.observe(DOC);
 
@@ -656,7 +656,21 @@ export function mountPdf(root, o) {
     if (extra) extra(c, W, H);
   }
   let rafQ = new Set(), rafId = 0;
-  function queue(p, extra) { p._extra = extra; rafQ.add(p); if (!rafId) rafId = requestAnimationFrame(() => { rafId = 0; rafQ.forEach((q) => blit(q, q._extra)); rafQ.clear(); }); }
+  // رسم الخط الجاري بالتدريج: نرسم الجزء الجديد فقط بدل إعادة رسم الخط كله في كل إطار (يمنع البطء مع الخطوط الطويلة)
+  let liveRaf = 0, liveP = null, liveS = null;
+  function liveDraw(p, s) {
+    const solid = s.t === 'p' && !s.o && !s.sh && !s.fl && !s.ar && ['pencil', 'marker', 'crayon'].indexOf(s.k) < 0 && !(sel && sel.pg === p.k);
+    if (!solid) { queue(p, (c, W, H) => drawStroke(c, s, W, H, null, p.dark)); return; }
+    liveP = p; liveS = s;
+    if (liveRaf) return;
+    liveRaf = requestAnimationFrame(() => {
+      liveRaf = 0; const q = liveP, t = liveS; if (!q || !t || !q.cv.width) return;
+      const from = Math.max(0, (t._dn || 0) - 4); if (t.pts.length - from < 4 && t._dn) return;
+      const part = Object.assign({}, t, { pts: t.pts.slice(from), pr: t.pr ? t.pr.slice(from / 2) : t.pr });
+      drawStroke(q.ctx, part, q.cv.width, q.cv.height, null, q.dark); t._dn = t.pts.length;
+    });
+  }
+  function queue(p, extra) { p._extra = extra; rafQ.add(p); if (!rafId) rafId = requestAnimationFrame(() => { rafId = 0; rafQ.forEach((q) => { if (q._dirty) { q._dirty = false; renderBase(q); } blit(q, q._extra); }); rafQ.clear(); }); }
 
   /* ---------- النصوص المكتوبة بلوحة المفاتيح ---------- */
   function renderTexts(p) {
@@ -957,19 +971,20 @@ export function mountPdf(root, o) {
   function dist2() { const v = Array.from(touches.values()); return v.length < 2 ? 1 : Math.hypot(v[0][0] - v[1][0], v[0][1] - v[1][1]) || 1; }
   function mid() { const v = Array.from(touches.values()); return [(v[0][0] + v[1][0]) / 2, (v[0][1] + v[1][1]) / 2]; }
 
+  let SCD = [0, 0], scRaf = 0;   // التمرير بالإصبع: مرة واحدة في كل إطار
   DOC.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch' && touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
     if (PZ && e.pointerType === 'touch') return;
     if (!act && isPenBtn(e) && e.buttons & 1) { const p0 = pageOf(e); if (p0) penErase(p0, e); return; }
     if (!act) return;
-    if (act.kind === 'draw' && e.pointerType === 'pen' && ((e.buttons & 2) || (e.buttons & 32))) { const p0 = act.p; act = null; queue(p0); penErase(p0, e); return; }   // ضُغط الزر أثناء الكتابة
-    if (act.kind === 'scroll') { if (!touches.size || (!penSeen && touches.size < 2)) return; const m = touches.size >= 2 ? mid() : one(); window.scrollBy(act.mid[0] - m[0], act.mid[1] - m[1]); SCR.scrollLeft += act.mid[0] - m[0]; act.mid = m; return; }
+    if (act.kind === 'draw' && e.pointerType === 'pen' && ((e.buttons & 2) || (e.buttons & 32))) { const p0 = act.p; act = null; liveS = null; queue(p0); penErase(p0, e); return; }   // ضُغط الزر أثناء الكتابة
+    if (act.kind === 'scroll') { if (!touches.size || (!penSeen && touches.size < 2)) return; const m = touches.size >= 2 ? mid() : one(); SCD[0] += act.mid[0] - m[0]; SCD[1] += act.mid[1] - m[1]; act.mid = m; if (!scRaf) scRaf = requestAnimationFrame(() => { scRaf = 0; const d = SCD; SCD = [0, 0]; window.scrollBy(d[0], d[1]); SCR.scrollLeft += d[0]; }); return; }
     if (penSeen && e.pointerType === 'touch') return;
     const p = act.p; let evs = e.getCoalescedEvents ? e.getCoalescedEvents() : null; if (!evs || !evs.length) evs = [e];
     if (act.kind === 'draw') {
       const s = act.s, minD = 12;
       evs.forEach((ev0) => { const ev = act_snap ? (() => { const q2 = rulerSnap(ev0.clientX, ev0.clientY); return { clientX: q2[0], clientY: q2[1], pressure: ev0.pressure }; })() : ev0; const q = pos(p, ev); const n = s.pts.length; if (Math.abs(q[0] - s.pts[n - 2]) + Math.abs(q[1] - s.pts[n - 1]) >= minD) { s.pts.push(q[0], q[1]); if (s.pr) s.pr.push(PR(ev)); } });
-      queue(p, (c, W, H) => drawStroke(c, s, W, H, null, p.dark));
+      liveDraw(p, s);
     } else if (act.kind === 'erase') {
       evs.forEach((ev) => {
         const q = pos(p, ev), l = act.last || q, d = Math.hypot(q[0] - l[0], q[1] - l[1]), n = Math.min(40, Math.ceil(d / 60));
@@ -998,7 +1013,7 @@ export function mountPdf(root, o) {
     if (penSeen && e.pointerType === 'touch') return;
     const a = act; act = null; const p = a.p;
     if (a.kind === 'draw') {
-      const s = a.s;
+      const s = a.s; delete s._dn; liveS = null; if (liveRaf) { cancelAnimationFrame(liveRaf); liveRaf = 0; }
       if (s.t === 'p') finishPressure(s, p);
       if (st.straight && s.t === 'p') straighten(s);
       if (s.t === 'p' && st.scratch !== false && !act_snap && scratchOut(s, p)) return;
@@ -1007,7 +1022,7 @@ export function mountPdf(root, o) {
       if (s.t === 'h' && s.pts.length > 4) straightenH(s);
       items(p.k).push(s); renderBase(p); blit(p);
       commit({ pg: p.k, add: [s], del: [] });
-    } else if (a.kind === 'erase') { if (a.op.add.length || a.op.del.length) commit(a.op); }
+    } else if (a.kind === 'erase') { queue(p); if (a.op.add.length || a.op.del.length) commit(a.op); }
     else if (a.kind === 'lasso') { makeSel(p, a.poly); }
     else if (a.kind === 'move') { finishMove(); }
     else if (a.kind === 'tap' && e.type === 'pointerup') { addText(p, a.start); }
@@ -1042,18 +1057,19 @@ export function mountPdf(root, o) {
     act = null; touches.clear();
     PZ = { d0: tdist(e.touches), m0: tmid(e.touches), m: tmid(e.touches), z0: st.zoom, f: 1, r: DOC.getBoundingClientRect() };
     DOC.style.transformOrigin = '0 0'; DOC.style.willChange = 'transform';
+    SCR.addEventListener('touchmove', pzMove, { passive: false });
   }, { passive: true });
-  SCR.addEventListener('touchmove', (e) => {
+  const pzMove = (e) => {
     if (!PZ || e.touches.length < 2) return;
     if (e.cancelable) e.preventDefault();
     const f = Math.max(ZMIN / PZ.z0, Math.min(ZMAX / PZ.z0, tdist(e.touches) / PZ.d0)), m = tmid(e.touches);
     PZ.f = f; PZ.m = m;
     const ox = PZ.m0[0] - PZ.r.left, oy = PZ.m0[1] - PZ.r.top;   // النقطة تحت الإصبعين تبقى تحتهما
     DOC.style.transform = 'translate(' + (m[0] - PZ.m0[0] + ox * (1 - f)).toFixed(1) + 'px,' + (m[1] - PZ.m0[1] + oy * (1 - f)).toFixed(1) + 'px) scale(' + f.toFixed(4) + ')';
-  }, { passive: false });
+  };   // يُربط فقط أثناء التكبير بإصبعين حتى لا يُبطئ التمرير العادي
   const pzEnd = (e) => {
     if (!PZ || e.touches.length >= 2) return;
-    const P = PZ; PZ = null; touches.clear();
+    const P = PZ; PZ = null; touches.clear(); SCR.removeEventListener('touchmove', pzMove);
     const z = Math.round(Math.max(ZMIN, Math.min(ZMAX, P.z0 * P.f)) * 100) / 100;
     const ux = (P.m0[0] - P.r.left) / P.r.width, uy = (P.m0[1] - P.r.top) / P.r.height;
     DOC.style.transform = ''; DOC.style.willChange = '';
@@ -1129,6 +1145,8 @@ export function mountPdf(root, o) {
   }
 
   /* ---------- الممحاة ---------- */
+  const SBOX = new WeakMap();
+  function sbox(s) { let b = SBOX.get(s); if (b && b.n === s.pts.length) return b; const P = s.pts; b = [1e9, 1e9, -1e9, -1e9]; for (let k = 0; k < P.length; k += 2) { if (P[k] < b[0]) b[0] = P[k]; if (P[k] > b[2]) b[2] = P[k]; if (P[k + 1] < b[1]) b[1] = P[k + 1]; if (P[k + 1] > b[3]) b[3] = P[k + 1]; } b.n = P.length; SBOX.set(s, b); return b; }
   function eraseAt(a, q) {
     const p = a.p, L = items(p.k), W = p.cv.clientWidth || 1, H = p.cv.clientHeight || 1;
     const rad = st.emode === 'area' ? (st.esz || 16) : Math.max(8, (st.esz || 16) * 0.6);
@@ -1137,6 +1155,7 @@ export function mountPdf(root, o) {
     for (let j = L.length - 1; j >= 0; j--) {
       const s = L[j]; if (!s.pts) continue; if (st.ehl && s.t !== 'h') continue;
       const hw = s.w / 1000 * 10000 / 2;
+      { const b = sbox(s); if (q[0] < b[0] - rx - hw || q[0] > b[2] + rx + hw || q[1] < b[1] - ry - hw * W / H || q[1] > b[3] + ry + hw * W / H) continue; }   // بعيد عن الممحاة
       if (st.emode === 'stroke') {
         if (hitStroke(s, q, rx + hw, ry + hw * W / H)) { L.splice(j, 1); a.op.del.push(s); changed = true; }
       } else {
@@ -1153,7 +1172,7 @@ export function mountPdf(root, o) {
         segs.forEach((g, gi) => { if (g.length >= 4) { const ns = Object.assign({}, s, { pts: g }); if (s.pr) ns.pr = prs[gi]; else delete ns.pr; if (s.sh) ns.sh = 1; L.push(ns); a.op.add.push(ns); keep.push(ns); } });
       }
     }
-    if (changed) { renderBase(p); blit(p); }
+    if (changed) p._dirty = true;   // يُعاد رسم الصفحة مرة واحدة في الإطار، لا مع كل نقطة
     // معاينة دائرة الممحاة
     queue(p, (c, W2, H2) => { c.save(); c.strokeStyle = 'rgba(100,116,139,.8)'; c.lineWidth = 1.2 * (window.devicePixelRatio || 1); c.beginPath(); c.ellipse(q[0] / 10000 * W2, q[1] / 10000 * H2, rx / 10000 * W2, ry / 10000 * H2, 0, 0, 7); c.stroke(); c.restore(); });
   }

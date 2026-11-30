@@ -1648,3 +1648,5 @@ html[data-theme="dark"] .nonenote{background:#3a2b0e;color:#f1c66d;border-color:
 .dhk .dhs{font-size:12px;line-height:1.7}
 .dhk .dhn{margin-top:4px}
 @media (min-width:900px){.dhk,.dhk.on{left:auto;right:18px;top:calc(var(--top,56px) + 12px);transform:translateY(-140%)}.dhk.on{transform:none}}
+.dhk{box-sizing:border-box;max-width:calc(100vw - 20px)}
+.dhk .dhf{flex-wrap:wrap;justify-content:center}

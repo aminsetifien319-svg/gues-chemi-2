@@ -16,14 +16,14 @@ const LIST = [
   ['اللَّهُمَّ مَا أَصْبَحَ بِي مِنْ نِعْمَةٍ أَوْ بِأَحَدٍ مِنْ خَلْقِكَ، فَمِنْكَ وَحْدَكَ لَا شَرِيكَ لَكَ، فَلَكَ الْحَمْدُ وَلَكَ الشُّكْرُ', 'من قالها حين يصبح فقد أدّى شكر يومه', 1]
 ];
 const EVERY = [0, 5, 15, 30];
-let S = { every: 15, i: -1 };
+let S = { every: 15, i: -1, t: 0 };
 try { Object.assign(S, JSON.parse(localStorage.getItem(K) || '{}')); } catch (e) {}
 if (EVERY.indexOf(S.every) < 0) S.every = 15;
 const keep = () => { try { localStorage.setItem(K, JSON.stringify(S)); } catch (e) {} };
 
 // مدة الظهور بحسب طول النص (عدد الكلمات دون التشكيل)
 const dur = (d) => Math.round(Math.min(45, Math.max(8, 5 + (d[0] + ' ' + d[1]).replace(/[\u064B-\u0652\u0670]/g, '').split(/\s+/).length / 2.5)) * 1000);
-let card = null, hideT = 0, count = 0, left = S.every * 60;
+let card = null, hideT = 0, count = 0, left = 5, first = true;   // أول ظهور بعد 5 ثوانٍ من فتح الموقع
 
 function busy() {
   const h = location.hash || '';
@@ -36,7 +36,7 @@ function close() {
 }
 function show(force) {
   if (card) close();
-  S.i = (S.i + 1 + Math.floor(Math.random() * (LIST.length - 1))) % LIST.length; keep();
+  S.i = (S.i + 1 + Math.floor(Math.random() * (LIST.length - 1))) % LIST.length; S.t = Date.now(); keep();
   const d = LIST[S.i]; count = 0;
   card = document.createElement('div'); card.className = 'dhk'; card.setAttribute('role', 'status'); card.dir = 'rtl';
   card.innerHTML = '<button type="button" class="dhx" aria-label="إغلاق">✕</button>' +
@@ -61,17 +61,9 @@ function show(force) {
   hideT = setTimeout(close, dur(d));
 }
 
-function btn() {
-  const u = document.getElementById('user'); if (!u || document.getElementById('dhBtn')) return;
-  const b = document.createElement('button'); b.type = 'button'; b.id = 'dhBtn'; b.className = 'theme'; b.title = 'أذكار'; b.setAttribute('aria-label', 'أذكار'); b.textContent = '📿';
-  b.addEventListener('click', () => show(true));
-  u.parentNode.insertBefore(b, u);
-}
-
 setInterval(() => {
-  btn();
   if (!S.every || document.visibilityState !== 'visible') return;
   if (--left > 0) return;
-  if (busy() || card) { left = 60; return; }
-  left = S.every * 60; show(false);
+  if (busy() || card) { left = first ? 3 : 60; return; }
+  first = false; left = S.every * 60; show(false);
 }, 1000);

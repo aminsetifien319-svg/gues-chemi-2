@@ -3,13 +3,13 @@ import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
   YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport
-} from './firebase.js?v=125';
-import { mountPdf } from './pdfv.js?v=125';
-import { fmt, typeset } from './rich.js?v=125';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=125';
-import './adhkar.js?v=125';
-import './pomodoro.js?v=125';
-import './quranremind.js?v=125';
+} from './firebase.js?v=129';
+import { mountPdf } from './pdfv.js?v=129';
+import { fmt, typeset } from './rich.js?v=129';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=129';
+import './adhkar.js?v=129';
+import './pomodoro.js?v=129';
+import './quranremind.js?v=129';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -227,7 +227,7 @@ window.addEventListener('appinstalled', () => { installEvt = null; renderUser();
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); }); }
 
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 125;
+const APP_V = 129;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -445,6 +445,7 @@ function parse() {
     if (h[1] === 'r' && h[2]) return h[3] ? { v: 'examrq', id: h[2], i: n(h[3]) - 1 } : { v: 'examr', id: h[2] };
     return { v: 'exam' };
   }
+  if (h[0] === 'quran') { const k = parseInt(h[1], 10); return { v: 'quran', s: k >= 1 && k <= 114 ? k : 0, a: parseInt(h[2], 10) || 1 }; }
   if (h[0] === 'c') {
     const ch = allCh().find((c) => String(c.id) === h[1]);
     if (!ch) return { v: 'home' };
@@ -466,6 +467,7 @@ function router() {
   if (pendingM && safeNow()) { const pm = pendingM; pendingM = null; applyManifest(pm.key, pm.nm); return; }
   CUR = null; renderId++;
   if (PDFV) { try { PDFV(); } catch (e) {} PDFV = null; }
+  if (window.__qcleanup) { try { window.__qcleanup(); } catch (e) {} }
   document.body.classList.toggle('pdfmode', r.v === 'pdf');
   if (r.v === 'home') home();
   else if (r.v === 'stats') stats();
@@ -482,6 +484,7 @@ function router() {
   else if (r.v === 'review') review(r);
   else if (r.v === 'cards') cardsHome();
   else if (r.v === 'deck') deck(r.ch, r.all);
+  else if (r.v === 'quran') quranPage(r);
   else if (r.v === 'exam') examHome();
   else if (r.v === 'examq') examQ(r.i);
   else if (r.v === 'examr') examResult(r.id);
@@ -499,7 +502,8 @@ function side(r) {
   const cur = (r.ch && r.ch.id) || 0;
   const nw = wrongKeys().length, nf = favKeys().length + favPages().length, nd = dueKeys().length;
   const ex = prog.exam ? '<em class="lat live">' + fmtT(examLeft()) + '</em>' : '';
-  let h = '<nav aria-label="الفهرس">' + subjTabs('insd') + '<a class="sl' + (r.v === 'home' ? ' on' : '') + '" href="#/"><i class="ico">⌂</i>الرئيسية</a>' +
+  let h = '<nav aria-label="الفهرس">' + subjTabs('insd') + '<a class="sl' + (r.v === 'quran' ? ' on' : '') + '" href="#/quran"><i class="ico">☪</i>المصحف</a>' +
+    '<a class="sl' + (r.v === 'home' ? ' on' : '') + '" href="#/"><i class="ico">⌂</i>الرئيسية</a>' +
     '<a class="sl' + (r.v === 'search' ? ' on' : '') + '" href="#/search"><i class="ico">⌕</i>البحث</a>' +
     '<a class="sl' + (r.v === 'progress' ? ' on' : '') + '" href="#/progress"><i class="ico">↗</i>تقدّمي</a>' +
     (OTHER_OK ? '<a class="sl yr" href="?y=' + OTHER_Y + '"><i class="ico">⇄</i>الانتقال إلى ' + OTHER_AR + '</a>' : '') +
@@ -817,6 +821,7 @@ function home() {
     '<div class="ov"><span>الإجابات الصحيحة</span><span class="pbar ok"><i style="width:' + pct(tok, ta) + '%"></i></span><b class="lat">' + pct(tok, ta) + '%</b></div></div>' +
     '<a class="minebn" href="#/mine"><b>📌 مراجعتي</b><small>كل ما ظلّلته وعلّمته ⭐ وغطّيته بشريط المراجعة وكتبته في الدروس، في مكان واحد</small><i>افتح ←</i></a>' +
     '<div class="tools five">' +
+    '<a class="tool quran" href="#/quran"><i>☪</i><b>المصحف</b><small>بالتفسير وأحكام التجويد</small></a>' +
     '<a class="tool today" href="#/today"><i>↻</i><b>مراجعة اليوم</b><small>' + (nd ? '<span class="lat">' + nd + '</span> سؤالاً حان موعد مراجعته' : 'لا شيء اليوم، أحسنت') + '</small></a>' +
     '<a class="tool exam" href="#/exam"><i>⏱</i><b>' + (prog.exam ? 'امتحان جارٍ' : 'امتحان تجريبي') + '</b><small>' + (prog.exam ? 'الوقت المتبقي <span class="lat" data-timer>' + fmtT(examLeft()) + '</span>' : lastEx ? 'آخر نتيجة: <span class="lat">' + lastEx.ok + '/' + lastEx.n + '</span> (' + pct(lastEx.ok, lastEx.n) + '%)' : '20 إلى 100 سؤال بالوقت الذي تختاره') + '</small></a>' +
     '<a class="tool wrong" href="#/mistakes"><i>✗</i><b>أخطائي</b><small>' + (nw ? '<span class="lat">' + nw + '</span> سؤالاً تحتاج مراجعة' : 'لا أخطاء الآن') + '</small></a>' +
@@ -1005,7 +1010,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=125').then((m) => m.mountAI({
+  import('./ai.js?v=129').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)
@@ -1313,6 +1318,12 @@ async function minePage(tab) {
     (cur === 'tp' && L.length ? '<p class="acts" style="margin:0 0 10px"><button type="button" class="btn sm" data-act="tpall">👀 كشف الكل / إخفاء الكل</button></p>' : '') +
     (L.length ? Object.keys(byCh).map((id) => { const ch = byCh[id][0].ch; return '<section class="minech" style="--c:var(--c' + ch.id + ')"><h2 class="h2"><span class="lat">CH ' + cn(ch) + '</span> ' + esc(ch.ar) + ' <small class="lat">' + byCh[id].length + '</small></h2>' + byCh[id].sort(order).map(item).join('') + '</section>'; }).join('')
       : '<div class="empty card"><b>لا شيء هنا بعد</b><p>' + empty[cur] + '</p></div>') + '</div>';
+}
+function quranPage(r) {
+  const rid = renderId;
+  VIEW.innerHTML = '<div class="wrap narrow"><div class="empty card">جارٍ التحميل…</div></div>';
+  import('./quran.js?v=' + APP_V).then((m) => { if (rid !== renderId) return; window.__qcleanup = m.cleanup; m.render(VIEW, r, { crumbs: crumbs, stale: () => rid !== renderId }); })
+    .catch(() => { if (rid === renderId) VIEW.innerHTML = '<div class="wrap narrow"><div class="empty card">تعذّر تحميل المصحف. تحقّق من الاتصال ثم أعد المحاولة.</div></div>'; });
 }
 function favorites() {
   const pages = favPages(), qs = favKeys();

@@ -37,7 +37,7 @@ let card = null, hideT = 0, count = 0, left = 5, first = true;   // أول ظه�
 
 function busy() {
   const h = location.hash || '';
-  return /^#\/exam/.test(h) || !!document.querySelector('.exh, .pv') || document.getElementById('view').hidden;
+  return !!window.__gcFocus || /^#\/exam/.test(h) || !!document.querySelector('.exh, .pv') || document.getElementById('view').hidden;
 }
 function close() {
   clearTimeout(hideT);
@@ -71,6 +71,8 @@ function show(force) {
   hideT = setTimeout(close, dur(d));
 }
 
+// الاستراحة في البومودورو: يظهر ذكر
+window.addEventListener('gc:break', () => { if (!busy() && !card) setTimeout(() => show(true), 1200); });
 setInterval(() => {
   if (!S.every || document.visibilityState !== 'visible') return;
   if (--left > 0) return;

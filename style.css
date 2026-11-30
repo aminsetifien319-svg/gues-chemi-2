@@ -1660,3 +1660,58 @@ html[data-theme="dark"] .nonenote{background:#3a2b0e;color:#f1c66d;border-color:
 .pvqe.er{background:rgba(220,38,38,.92)}
 .pvqe[hidden]{display:none}
 .pvqe svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+/* بومودورو */
+.pmp{position:fixed;z-index:58;width:52px;height:52px;border-radius:50%;padding:0;border:0;background:rgba(10,26,51,.82);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#f6e7b4;box-shadow:0 4px 14px rgba(0,0,0,.3);touch-action:none;cursor:pointer;-webkit-user-select:none;user-select:none}
+.pmp[hidden]{display:none}
+.pmp svg{position:absolute;inset:0}
+.pmp .pmb{fill:none;stroke:rgba(255,255,255,.18);stroke-width:4}
+.pmp .pmr{fill:none;stroke:#d6b25e;stroke-width:4;stroke-linecap:round;transition:stroke-dashoffset .5s linear}
+.pmp.break .pmr,.pmp.long .pmr{stroke:#5cc98a}
+.pmp .pmt{position:absolute;inset:0;display:grid;place-items:center;font:700 12px/1 'Cairo',sans-serif;direction:ltr}
+.pmp.idle .pmt{font-size:15px}
+.pmp:not(.run).focus,.pmp:not(.run).break,.pmp:not(.run).long{opacity:.7}
+.pmd{position:fixed;z-index:59;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);box-sizing:border-box;width:min(340px,calc(100vw - 20px));max-height:78vh;overflow-y:auto;padding:14px;border-radius:18px;background:rgba(10,26,51,.94);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#f4ead2;border:1px solid rgba(214,178,94,.4);box-shadow:0 12px 34px rgba(0,0,0,.4);text-align:center}
+.pmd .pmx{position:absolute;top:8px;right:10px;background:none;border:0;color:#f4ead2;opacity:.6;font-size:15px;cursor:pointer}
+.pmd .pmph{font-size:13px;opacity:.8}
+.pmd .pmbig{font:800 44px/1.2 'Cairo',sans-serif;color:#f6e7b4;direction:ltr}
+.pmd .pmc{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0}
+.pmd button{font:600 13px 'Cairo',sans-serif;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);color:#f4ead2;border-radius:10px;padding:6px 11px;cursor:pointer}
+.pmd button small{display:block;font-size:10px;opacity:.7}
+.pmd button.a{background:#d6b25e;color:#0a1a33;border-color:#d6b25e}
+.pmd .pmgo{background:#2563eb;border-color:#2563eb;color:#fff;min-width:130px}
+.pmd .pml{margin-top:8px;font-size:12px;opacity:.7}
+.pmd .pmv{display:flex;align-items:center;gap:8px;margin:4px 0}.pmd .pmv input{flex:1}
+.pmd .pmtg{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;margin-top:6px;opacity:.9}
+.pmd .pmst{margin-top:8px;font-size:12px;opacity:.75}
+@media (min-width:900px){.pmd{left:calc(var(--pmx,10%) + 30px);transform:none;bottom:24px}}
+.pmd .pmsb{margin-top:8px;width:100%}
+.pmd .pmbars{display:flex;align-items:flex-end;justify-content:space-between;gap:4px;height:100px;margin-top:8px}
+.pmd .pmbar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;font-size:10px}
+.pmd .pmbar i{display:block;width:70%;border-radius:4px 4px 0 0;background:rgba(214,178,94,.55)}
+.pmd .pmbar i.t{background:#d6b25e}
+.pmd .pmbar b{font-size:10px;font-weight:700}.pmd .pmbar small{opacity:.6;font-size:9px}
+.pmd .pmgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.pmd .pmgrid div{background:rgba(255,255,255,.07);border-radius:10px;padding:6px 2px;font-size:10px;opacity:.95}
+.pmd .pmgrid b{display:block;font-size:13px;color:#f6e7b4;margin-bottom:2px}
+.pmd .pmnote{margin-top:6px;font-size:10px;opacity:.6}
+.pmyt{position:fixed;z-index:56;left:10px;bottom:calc(150px + env(safe-area-inset-bottom));width:200px;border-radius:12px;overflow:hidden;background:#000;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.pmyt[hidden]{display:none}
+.pmyt iframe{display:block;width:200px;height:200px;border:0}
+.pmyt .pmyx{position:absolute;top:4px;right:4px;z-index:2;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:12px;cursor:pointer}
+.pmyt .pmyl{display:block;text-align:center;font-size:10px;padding:3px;color:#cfd8ea;background:#0a1a33;text-decoration:none}
+/* مهام بومودورو */
+.pmd .pmcur{font-size:12px;color:#f6e7b4;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pmd .pmtk{margin-top:6px;text-align:right}
+.pmd .pmta{display:flex;gap:6px}
+.pmd .pmin{flex:1;min-width:0;box-sizing:border-box;font:500 13px 'Cairo',sans-serif;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:10px;padding:7px 10px}
+.pmd .pmin::placeholder{color:rgba(244,234,210,.55)}
+.pmd .pmtl{margin-top:6px;display:flex;flex-direction:column;gap:5px;max-height:190px;overflow-y:auto}
+.pmd .pmti{display:flex;align-items:center;gap:5px;background:rgba(255,255,255,.07);border-radius:10px;padding:4px 6px}
+.pmd .pmti.c{outline:1px solid #d6b25e}
+.pmd .pmti.d .pmtt{text-decoration:line-through;opacity:.5}
+.pmd .pmti button{padding:4px 7px;border-radius:8px}
+.pmd .pmti .pmck{width:26px;height:26px;padding:0;flex:none;border-radius:50%}
+.pmd .pmti.d .pmck{background:#5cc98a;color:#0a1a33;border-color:#5cc98a}
+.pmd .pmti .pmtt{flex:1;min-width:0;text-align:right;background:none;border:0;padding:2px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pmd .pmti .pmdl,.pmd .pmti .pmlk{flex:none;background:none;border:0;opacity:.7}

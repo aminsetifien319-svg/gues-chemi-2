@@ -27,6 +27,7 @@ self.addEventListener('fetch', (e) => {
   const r = e.request;
   if (r.method !== 'GET') return;
   const u = new URL(r.url);
+  if (r.headers.has('range') || /\.(mp3|m4a|ogg|wav)$/i.test(u.pathname)) return;   // الصوت: من الخادم مباشرة (طلبات Range لا تُحفظ)
 
   // الصفحات: الخادم أولاً، ثم الذاكرة
   if (r.mode === 'navigate') {

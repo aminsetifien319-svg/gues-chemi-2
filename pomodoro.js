@@ -124,9 +124,9 @@ let pill = null;
 const CIRC = 2 * Math.PI * 21;
 function mkPill() {
   pill = document.createElement('button'); pill.type = 'button'; pill.className = 'pmp'; pill.setAttribute('aria-label', 'مؤقّت الدراسة'); pill.hidden = true;
-  pill.innerHTML = '<svg viewBox="0 0 50 50" width="52" height="52"><circle cx="25" cy="25" r="21" class="pmb"/><circle cx="25" cy="25" r="21" class="pmr" stroke-dasharray="' + CIRC.toFixed(1) + '" stroke-dashoffset="0" transform="rotate(-90 25 25)"/></svg><span class="pmt"></span>';
+  pill.innerHTML = '<svg viewBox="0 0 50 50" width="38" height="38"><circle cx="25" cy="25" r="21" class="pmb"/><circle cx="25" cy="25" r="21" class="pmr" stroke-dasharray="' + CIRC.toFixed(1) + '" stroke-dashoffset="0" transform="rotate(-90 25 25)"/></svg><span class="pmt"></span>';
   document.body.appendChild(pill);
-  const place = () => { const w = innerWidth, h = innerHeight, z = 52; pill.style.left = Math.round(Math.min(w - z - 6, Math.max(6, S.x * w - z / 2))) + 'px'; pill.style.top = Math.round(Math.min(h - z - 6, Math.max(70, S.y * h - z / 2))) + 'px'; };
+  const place = () => { const w = innerWidth, h = innerHeight, z = 38; pill.style.left = Math.round(Math.min(w - z - 6, Math.max(6, S.x * w - z / 2))) + 'px'; pill.style.top = Math.round(Math.min(h - z - 6, Math.max(70, S.y * h - z / 2))) + 'px'; };
   place(); addEventListener('resize', place);
   let d = null;
   pill.addEventListener('pointerdown', (e) => { e.preventDefault(); d = { x: e.clientX, y: e.clientY, m: false }; try { pill.setPointerCapture(e.pointerId); } catch (x) {} });
@@ -138,13 +138,14 @@ function draw(light) {
   if (!pill) return;
   const t = pill.querySelector('.pmt'), r = pill.querySelector('.pmr');
   pill.className = 'pmp ' + ph + (run ? ' run' : '');
-  t.textContent = ph === 'idle' ? '▶' : fmt(left);
+  const tv = ph === 'idle' ? '▶' : fmt(left); if (t.textContent !== tv) t.textContent = tv;
   r.style.strokeDashoffset = ph === 'idle' ? 0 : (CIRC * (1 - Math.max(0, left) / total)).toFixed(1);
   if (!panel) return;
-  panel.querySelector('.pmph').textContent = PH[ph] + (ph !== 'idle' && !run ? ' (متوقّف)' : '');
-  panel.querySelector('.pmbig').textContent = fmt(left);
-  panel.querySelector('[data-go]').textContent = ph === 'idle' ? '▶ ابدأ' : run ? '⏸ إيقاف مؤقّت' : '▶ تابع';
-  panel.querySelector('.pmst').textContent = 'اليوم: ' + hm(T().s) + ' دراسة · ' + T().n + ' جلسة';
+  const set = (sel, v) => { const e = panel.querySelector(sel); if (e && e.textContent !== v) e.textContent = v; };
+  set('.pmph', PH[ph] + (ph !== 'idle' && !run ? ' (متوقّف)' : ''));
+  set('.pmbig', fmt(left));
+  set('[data-go]', ph === 'idle' ? '▶ ابدأ' : run ? '⏸ إيقاف مؤقّت' : '▶ تابع');
+  set('.pmst', 'اليوم: ' + hm(T().s) + ' دراسة · ' + T().n + ' جلسة');
   if (!light && panel.querySelector('.pmsx:not([hidden])')) stats();
   if (!light) {
     panel.querySelectorAll('[data-mode]').forEach((b) => b.classList.toggle('a', b.dataset.mode === S.mode));

@@ -35,10 +35,7 @@ const keep = () => { try { localStorage.setItem(K, JSON.stringify(S)); } catch (
 const dur = (d) => Math.round(Math.min(45, Math.max(8, 5 + (d[0] + ' ' + d[1]).replace(/[\u064B-\u0652\u0670]/g, '').split(/\s+/).length / 2.5)) * 1000);
 let card = null, hideT = 0, count = 0, left = 5, first = true;   // أول ظهور بعد 5 ثوانٍ من فتح الموقع
 
-function busy() {
-  const h = location.hash || '';
-  return !!window.__gcFocus || /^#\/exam/.test(h) || !!document.querySelector('.exh, .pv') || document.getElementById('view').hidden;
-}
+function busy() { return false; }   // تظهر الأذكار في كل الحالات (حتى الامتحان ومحرر PDF)
 function close() {
   clearTimeout(hideT);
   if (!card) return;

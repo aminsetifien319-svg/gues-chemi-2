@@ -3,12 +3,12 @@ import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
   YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport
-} from './firebase.js?v=116';
-import { mountPdf } from './pdfv.js?v=116';
-import { fmt, typeset } from './rich.js?v=116';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=116';
-import './adhkar.js?v=116';
-import './pomodoro.js?v=116';
+} from './firebase.js?v=122';
+import { mountPdf } from './pdfv.js?v=122';
+import { fmt, typeset } from './rich.js?v=122';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=122';
+import './adhkar.js?v=122';
+import './pomodoro.js?v=122';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -226,7 +226,7 @@ window.addEventListener('appinstalled', () => { installEvt = null; renderUser();
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); }); }
 
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 116;
+const APP_V = 122;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -444,6 +444,7 @@ function parse() {
     if (h[1] === 'r' && h[2]) return h[3] ? { v: 'examrq', id: h[2], i: n(h[3]) - 1 } : { v: 'examr', id: h[2] };
     return { v: 'exam' };
   }
+  if (h[0] === 'quran') { const k = parseInt(h[1], 10); return { v: 'quran', s: k >= 1 && k <= 114 ? k : 0, a: parseInt(h[2], 10) || 1 }; }
   if (h[0] === 'c') {
     const ch = allCh().find((c) => String(c.id) === h[1]);
     if (!ch) return { v: 'home' };
@@ -465,6 +466,7 @@ function router() {
   if (pendingM && safeNow()) { const pm = pendingM; pendingM = null; applyManifest(pm.key, pm.nm); return; }
   CUR = null; renderId++;
   if (PDFV) { try { PDFV(); } catch (e) {} PDFV = null; }
+  if (window.__qcleanup) { try { window.__qcleanup(); } catch (e) {} }
   document.body.classList.toggle('pdfmode', r.v === 'pdf');
   if (r.v === 'home') home();
   else if (r.v === 'stats') stats();
@@ -481,6 +483,7 @@ function router() {
   else if (r.v === 'review') review(r);
   else if (r.v === 'cards') cardsHome();
   else if (r.v === 'deck') deck(r.ch, r.all);
+  else if (r.v === 'quran') quranPage(r);
   else if (r.v === 'exam') examHome();
   else if (r.v === 'examq') examQ(r.i);
   else if (r.v === 'examr') examResult(r.id);
@@ -501,6 +504,7 @@ function side(r) {
   let h = '<nav aria-label="الفهرس">' + subjTabs('insd') + '<a class="sl' + (r.v === 'home' ? ' on' : '') + '" href="#/"><i class="ico">⌂</i>الرئيسية</a>' +
     '<a class="sl' + (r.v === 'search' ? ' on' : '') + '" href="#/search"><i class="ico">⌕</i>البحث</a>' +
     '<a class="sl' + (r.v === 'progress' ? ' on' : '') + '" href="#/progress"><i class="ico">↗</i>تقدّمي</a>' +
+    '<a class="sl' + (r.v === 'quran' ? ' on' : '') + '" href="#/quran"><i class="ico">☪</i>المصحف</a>' +
     (OTHER_OK ? '<a class="sl yr" href="?y=' + OTHER_Y + '"><i class="ico">⇄</i>الانتقال إلى ' + OTHER_AR + '</a>' : '') +
     (M.overview && M.overview.length ? '<a class="sl' + (r.v === 'stats' ? ' on' : '') + '" href="#/stats"><i class="ico">▤</i>الإحصائيات وخطة المراجعة</a>' : '') +
     '<p class="sh">أدوات المراجعة</p>' +
@@ -1003,7 +1007,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=116').then((m) => m.mountAI({
+  import('./ai.js?v=122').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)
@@ -1311,6 +1315,12 @@ async function minePage(tab) {
     (cur === 'tp' && L.length ? '<p class="acts" style="margin:0 0 10px"><button type="button" class="btn sm" data-act="tpall">👀 كشف الكل / إخفاء الكل</button></p>' : '') +
     (L.length ? Object.keys(byCh).map((id) => { const ch = byCh[id][0].ch; return '<section class="minech" style="--c:var(--c' + ch.id + ')"><h2 class="h2"><span class="lat">CH ' + cn(ch) + '</span> ' + esc(ch.ar) + ' <small class="lat">' + byCh[id].length + '</small></h2>' + byCh[id].sort(order).map(item).join('') + '</section>'; }).join('')
       : '<div class="empty card"><b>لا شيء هنا بعد</b><p>' + empty[cur] + '</p></div>') + '</div>';
+}
+function quranPage(r) {
+  const rid = renderId;
+  VIEW.innerHTML = '<div class="wrap narrow"><div class="empty card">جارٍ التحميل…</div></div>';
+  import('./quran.js?v=' + APP_V).then((m) => { if (rid !== renderId) return; window.__qcleanup = m.cleanup; m.render(VIEW, r, { crumbs: crumbs, stale: () => rid !== renderId }); })
+    .catch(() => { if (rid === renderId) VIEW.innerHTML = '<div class="wrap narrow"><div class="empty card">تعذّر تحميل المصحف. تحقّق من الاتصال ثم أعد المحاولة.</div></div>'; });
 }
 function favorites() {
   const pages = favPages(), qs = favKeys();

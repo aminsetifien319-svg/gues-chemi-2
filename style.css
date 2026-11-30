@@ -1617,3 +1617,25 @@ html[data-theme="dark"] .nonenote{background:#3a2b0e;color:#f1c66d;border-color:
 .pv.en .pvpop,.pv.en .pvselbox .pvselmore,.pv.en .pvselkinds{direction:ltr;text-align:left}
 .pvlang{margin-bottom:8px}
 .mailbox{font-size:17px;font-weight:700;background:rgba(127,127,127,.12);border-radius:10px;padding:10px 12px;word-break:break-all}
+
+/* أذكار جانبية */
+#dhBtn{font-size:16px}
+.dhk{position:fixed;z-index:60;left:10px;bottom:calc(86px + env(safe-area-inset-bottom));width:min(300px,calc(100vw - 20px));padding:14px 14px 10px;border-radius:16px;
+  background:linear-gradient(160deg,#0f2a4d,#0a1a33);color:#f4ead2;border:1px solid rgba(214,178,94,.55);box-shadow:0 10px 30px rgba(0,0,0,.35);
+  transform:translateX(-120%);opacity:0;transition:transform .4s ease,opacity .4s ease;text-align:center;user-select:none;-webkit-user-select:none;cursor:pointer}
+.dhk.on{transform:none;opacity:1}
+.dhk.done{border-color:#5cc98a}
+.dhk .dht{font:700 20px/1.9 'Cairo',serif;color:#f6e7b4}
+.dhk .dhs{display:block;opacity:.7;font-size:12px;margin-top:2px}
+.dhk .dhx{position:absolute;top:6px;right:8px;background:none;border:0;color:#f4ead2;opacity:.6;font-size:14px;cursor:pointer;padding:4px}
+.dhk .dhf{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.dhk .dhc{background:rgba(214,178,94,.18);border:1px solid rgba(214,178,94,.5);color:#f6e7b4;border-radius:999px;padding:4px 14px;font-size:14px;cursor:pointer}
+.dhk .dhe{display:flex;gap:4px}
+.dhk .dhe button{background:none;border:1px solid rgba(255,255,255,.25);color:#f4ead2;opacity:.75;border-radius:8px;padding:2px 7px;font-size:11px;cursor:pointer}
+.dhk .dhe button.a{background:#d6b25e;color:#0a1a33;opacity:1;border-color:#d6b25e}
+.dhk .dhn{margin-top:6px;font-size:11px;opacity:.6}
+@media (min-width:900px){.dhk{bottom:24px;left:18px}}
+@media (prefers-reduced-motion:reduce){.dhk{transition:none}}
+.dhk{max-height:78vh;overflow-y:auto}
+.dhk .dht.sm{font-size:16px;line-height:2}
+.dhk .dhs{font-size:13px;line-height:1.8;opacity:.9;color:#e9d9a3;margin-top:4px}

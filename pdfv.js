@@ -926,13 +926,26 @@ export function mountPdf(root, o) {
       s.pr = pr;
     }
   }
+  /* اختبار زر القلم: يعرض ما يرسله المتصفح، لمعرفة سبب عدم عمل الزر على جهاز معيّن */
+  let PT = null;
+  function ptShow(e) { if (!PT) return; PT.textContent = 'type: ' + e.pointerType + ' · button: ' + e.button + ' · buttons: ' + e.buttons + ' · pressure: ' + (+e.pressure || 0).toFixed(2) + (isPenBtn(e) ? '  ✓ ممحاة' : ''); }
+  function penTest() {
+    if (PT) { PT.remove(); PT = null; return; }
+    PT = document.createElement('div'); PT.className = 'pvpt'; PT.dir = 'ltr';
+    PT.textContent = 'اكتب على الصفحة مع ضغط زر القلم… (اضغط هنا للإغلاق)';
+    PT.addEventListener('click', () => { PT.remove(); PT = null; });
+    document.body.appendChild(PT);
+  }
   function pageOf(e) { const f = e.target.closest && e.target.closest('figure.pvp'); return f ? pages[+f.dataset.i] : null; }
 
   // زر قلم S Pen (أو طرف الممحاة في الأقلام الأخرى): يمسح ما دام الزر مضغوطاً، مع أي أداة، مثل Samsung Notes
-  const isPenBtn = (e) => e.pointerType === 'pen' && (e.button === 5 || e.button === 2 || (e.buttons & 32) || (e.buttons & 2));
+  // كل المتصفحات لا تُرسل الزر بنفس الطريقة: نقبل الزر الثانوي (2) وزر الممحاة (32) والزر 1/5، ونقبل «نقرة يمنى» يحوّلها بعض أجهزة أندرويد إلى mouse
+  const isPenBtn = (e) => (e.pointerType === 'pen' && (e.button === 5 || e.button === 2 || e.button === 1 || (e.buttons & 38))) || (e.pointerType === 'mouse' && (e.buttons & 2));
+  const penDown = (e) => (e.buttons & 1) || e.pressure > 0;
   function penErase(p0, e) { capture(e); e.preventDefault(); closePop(); clearSel(); const q0 = pos(p0, e); act = { kind: 'erase', p: p0, op: { pg: p0.k, add: [], del: [] }, last: q0, btn: true }; eraseAt(act, q0); }
   DOC.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('figure.pvp')) e.preventDefault(); });   // زر القلم يُرسل «نقرة يمنى»: لا قائمة
   DOC.addEventListener('pointerdown', (e) => {
+    if (PT) ptShow(e);
     if (e.pointerType === 'pen') penSeen = true;
     if (isPenBtn(e)) { const p0 = pageOf(e); if (p0) penErase(p0, e); return; }
     if (!st.tool) return;
@@ -975,9 +988,10 @@ export function mountPdf(root, o) {
   DOC.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch' && touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
     if (PZ && e.pointerType === 'touch') return;
-    if (!act && isPenBtn(e) && e.buttons & 1) { const p0 = pageOf(e); if (p0) penErase(p0, e); return; }
+    if (PT) ptShow(e);
+    if (!act && isPenBtn(e) && penDown(e)) { const p0 = pageOf(e); if (p0) penErase(p0, e); return; }
     if (!act) return;
-    if (act.kind === 'draw' && e.pointerType === 'pen' && ((e.buttons & 2) || (e.buttons & 32))) { const p0 = act.p; act = null; liveS = null; queue(p0); penErase(p0, e); return; }   // ضُغط الزر أثناء الكتابة
+    if (!act.btn && act.kind !== 'scroll' && act.kind !== 'erase' && isPenBtn(e)) { const p0 = act.p || pageOf(e); if (act.kind === 'draw') liveS = null; act = null; if (p0) { queue(p0); penErase(p0, e); } return; }   // ضُغط الزر أثناء الكتابة أو التحديد
     if (act.kind === 'scroll') { if (!touches.size || (!penSeen && touches.size < 2)) return; const m = touches.size >= 2 ? mid() : one(); SCD[0] += act.mid[0] - m[0]; SCD[1] += act.mid[1] - m[1]; act.mid = m; if (!scRaf) scRaf = requestAnimationFrame(() => { scRaf = 0; const d = SCD; SCD = [0, 0]; window.scrollBy(d[0], d[1]); SCR.scrollLeft += d[0]; }); return; }
     if (penSeen && e.pointerType === 'touch') return;
     const p = act.p; let evs = e.getCoalescedEvents ? e.getCoalescedEvents() : null; if (!evs || !evs.length) evs = [e];
@@ -1847,9 +1861,10 @@ export function mountPdf(root, o) {
       '<p class="pvhint" style="margin-top:0">أزل علامة ✓ لإخفاء أداة لا تستعملها من الشريط.</p><div class="pvhelpl">' +
       TOOLS_HELP.filter((t) => t[0] !== 'sel' || ch.pdfT).map((t) => '<label class="pvhi"><span class="ic">' + t[1] + '</span><span class="tx"><b>' + t[2] + '</b><small>' + t[3] + '</small></span>' + (t[4] ? '<input type="checkbox" data-hidet="' + t[0] + '"' + ((st.hideT || []).indexOf(t[0]) < 0 ? ' checked' : '') + '>' : '<i class="fix">دائماً</i>') + '</label>').join('') + '</div>' +
       '<p class="pvnl">لغة المحرر · Language</p><div class="pvseg pvlang"><button type="button" data-plang="ar" class="' + (st.lang !== 'en' ? 'on' : '') + '">العربية</button><button type="button" data-plang="en" class="lat' + (st.lang === 'en' ? ' on' : '') + '">English</button></div>' +
-      '<div class="pvseg"><button type="button" data-tour>▶ الجولة التعريفية</button><button type="button" data-rep>⚑ أبلغ عن خطأ في هذه الصفحة</button></div>';
+      '<div class="pvseg"><button type="button" data-tour>▶ الجولة التعريفية</button><button type="button" data-rep>⚑ أبلغ عن خطأ في هذه الصفحة</button><button type="button" data-pentest>🖊 اختبار زر القلم</button></div>';
     POP.dataset.for = 'help'; POP.hidden = false; POP.classList.add('wide');
     POP.querySelector('[data-tour]').addEventListener('click', () => { closePop(); tour(0); });
+    POP.querySelector('[data-pentest]').addEventListener('click', () => { closePop(); setTool('pen'); penTest(); });
     POP.querySelectorAll('[data-plang]').forEach((b) => b.addEventListener('click', () => { POP.querySelectorAll('[data-plang]').forEach((x) => x.classList.toggle('on', x === b)); setLang(b.dataset.plang); }));
     POP.querySelector('[data-rep]').addEventListener('click', () => { const pg = pages[cur]; closePop(); if (window.__gcReport) window.__gcReport({ kind: 'pdf', label: ch.ar + ' · PDF · ' + (pg && pg.li != null ? 'صفحة ' + (pg.li + 1) : 'صفحة ملاحظات'), href: '#/c/' + ch.id + '/pdf/' + (pg && pg.li != null ? pg.li + 1 : 1) }); });
   }

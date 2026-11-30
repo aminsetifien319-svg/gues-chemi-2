@@ -1653,3 +1653,4 @@ html[data-theme="dark"] .nonenote{background:#3a2b0e;color:#f1c66d;border-color:
 /* محرر PDF: إزالة التمويه خلف الشريط (مكلف أثناء التمرير فوق الصفحات) */
 .pvtop{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--bg)}
 .pvp canvas{will-change:auto}
+.pvpt{position:fixed;z-index:70;left:50%;top:calc(var(--top,56px) + 60px);transform:translateX(-50%);background:rgba(17,24,39,.92);color:#fff;padding:8px 14px;border-radius:10px;font:600 13px/1.5 monospace;max-width:calc(100vw - 20px);text-align:center;cursor:pointer}

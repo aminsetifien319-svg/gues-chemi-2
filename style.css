@@ -1716,31 +1716,13 @@ html[data-theme="dark"] .nonenote{background:#3a2b0e;color:#f1c66d;border-color:
 .pmd .pmti .pmtt{flex:1;min-width:0;text-align:right;background:none;border:0;padding:2px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pmd .pmti .pmdl,.pmd .pmti .pmlk{flex:none;background:none;border:0;opacity:.7}
 .pmp:active{opacity:1}
-/* المصحف */
+/* خط الآية في التذكير اليومي */
 @font-face{font-family:'QuranFont';src:url('ScheherazadeNew-Regular.ttf?v=122') format('truetype');font-display:swap}
-.qsrch{display:block;width:100%;box-sizing:border-box;margin:12px 0;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 15px var(--fa)}
-.qlast{display:block;text-align:center;margin:10px 0}
-.qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.qs{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--card);box-shadow:var(--sh);color:var(--ink);text-decoration:none}
-.qs .qsn{flex:none;min-width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--soft);color:var(--cyan2);font:700 13px var(--fa)}
-.qs span b{display:block;font:700 16px 'QuranFont',var(--fa)}.qs small{display:block;color:var(--mut);font-size:11px}
-.qsrc{margin:14px 0 4px;font-size:11px;color:var(--mut);line-height:1.7}
-.qbar{position:sticky;top:var(--top);z-index:5;background:var(--bg);padding:8px 0 6px;border-bottom:1px solid var(--line)}
-.qrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:4px 0}.qrow>span{font-size:12px;color:var(--mut);margin-inline-end:2px}
-.qc{flex:none;white-space:nowrap;line-height:1.4;height:auto;min-height:0;width:auto;font:600 13px var(--fa);padding:6px 11px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-.qc.a{background:var(--cyan2);border-color:var(--cyan2);color:#fff}
-.qleg{max-height:46vh;overflow-y:auto;margin-top:6px;padding:8px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
-.qlg,.qtip{display:flex;align-items:flex-start;gap:8px}.qlg{padding:5px 2px;border-bottom:1px solid var(--line2)}
-.qlg i,.qtip i{flex:none;width:14px;height:14px;border-radius:50%;margin-top:4px}
-.qlg b,.qtip b{display:block;font-size:13px}.qlg small,.qtip small{display:block;font-size:11.5px;color:var(--mut);line-height:1.6}
-.qbody{margin-top:10px}
-.qbsm,.qt{font-family:'QuranFont','Scheherazade New','Amiri',serif;font-size:var(--qfs,30px);line-height:2.1;text-align:center;color:var(--ink)}
-.qbsm{margin:6px 0 10px}
-.qa{padding:8px 4px;border-bottom:1px solid var(--line2)}
-.qt{text-align:justify;text-align-last:right;cursor:default}
-.qn{display:inline-grid;place-items:center;min-width:1.5em;height:1.5em;border:1.5px solid var(--cyan2);border-radius:50%;font:700 .5em var(--fa);color:var(--cyan2);vertical-align:middle;margin-inline-start:4px}
-.qf{margin-top:4px;padding:10px 12px;border-radius:10px;background:var(--soft);color:var(--ink2);font:500 15px/1.9 var(--fa);white-space:pre-line}
-.qnav{display:flex;justify-content:space-between;gap:8px;margin:18px 0 6px}
-.tj{cursor:pointer}
-.qtip{position:fixed;z-index:70;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));width:min(360px,calc(100vw - 24px));box-sizing:border-box;padding:10px 14px;border-radius:12px;background:var(--navy);color:#f4ead2;box-shadow:0 8px 24px rgba(0,0,0,.35)}
-.qtip small{color:#cdd8e8}
+/* تذكير القرآن اليومي */
+.qrm{position:fixed;z-index:62;top:calc(74px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);box-sizing:border-box;width:min(380px,calc(100vw - 20px));padding:14px 16px;border-radius:16px;background:rgba(10,26,51,.94);border:1px solid rgba(214,178,94,.5);color:#f4ead2;text-align:center;box-shadow:0 10px 28px rgba(0,0,0,.4)}
+.qrm .qrt{font:700 13px 'Cairo',sans-serif;color:#d6b25e}
+.qrm .qra{font:400 26px/2 'QuranFont','Scheherazade New','Amiri',serif;color:#fff;margin:2px 0}
+.qrm .qrs{font:500 12px/1.7 'Cairo',sans-serif;opacity:.85}
+.qrm .qrb{display:flex;gap:8px;justify-content:center;margin-top:10px}
+.qrm button{font:700 13px 'Cairo',sans-serif;padding:8px 16px;border-radius:10px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.08);color:#f4ead2;cursor:pointer}
+.qrm .qrd{background:#d6b25e;border-color:#d6b25e;color:#0a1a33}

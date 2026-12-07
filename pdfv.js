@@ -44,7 +44,7 @@ export function mountPdf(root, o) {
   let cur = 0, penSeen = false;
 
   root.innerHTML = '<div class="pv" style="--c:var(--c' + ch.id + ')">' +
-    '<div class="pvtop"><a class="pvback" href="#/c/' + ch.id + '" aria-label="عودة"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg><span>عودة</span></a>' +
+    '<div class="pvtop"><a class="pvback" href="' + (ch.back || '#/c/' + ch.id) + '" aria-label="عودة"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg><span>عودة</span></a>' +
     '<div class="pvttl"><b class="lat">' + esc(ch.en) + '</b><small>' + esc(ch.ar) + '</small></div>' +
     '<span class="pvsave" aria-live="polite"></span>' +
     '<select class="pvsel" data-pv="page" dir="ltr" aria-label="الصفحة"></select>' +
@@ -1894,7 +1894,7 @@ export function mountPdf(root, o) {
     POP.querySelector('[data-tour]').addEventListener('click', () => { closePop(); tour(0); });
     POP.querySelector('[data-pentest]').addEventListener('click', () => { closePop(); setTool('pen'); penTest(); });
     POP.querySelectorAll('[data-plang]').forEach((b) => b.addEventListener('click', () => { POP.querySelectorAll('[data-plang]').forEach((x) => x.classList.toggle('on', x === b)); setLang(b.dataset.plang); }));
-    POP.querySelector('[data-rep]').addEventListener('click', () => { const pg = pages[cur]; closePop(); if (window.__gcReport) window.__gcReport({ kind: 'pdf', label: ch.ar + ' · PDF · ' + (pg && pg.li != null ? 'صفحة ' + (pg.li + 1) : 'صفحة ملاحظات'), href: '#/c/' + ch.id + '/pdf/' + (pg && pg.li != null ? pg.li + 1 : 1) }); });
+    POP.querySelector('[data-rep]').addEventListener('click', () => { const pg = pages[cur]; closePop(); if (window.__gcReport) window.__gcReport({ kind: 'pdf', label: ch.ar + ' · PDF · ' + (pg && pg.li != null ? 'صفحة ' + (pg.li + 1) : 'صفحة ملاحظات'), href: (ch.href || '#/c/' + ch.id + '/pdf') + '/' + (pg && pg.li != null ? pg.li + 1 : 1) }); });
   }
   const TOUR = [
     ['.pvb[data-tool="pen"]', '✏️ القلم: اكتب على الدرس. اضغطه مرة ثانية لاختيار النوع واللون والسُمك.'],

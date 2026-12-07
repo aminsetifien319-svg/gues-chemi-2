@@ -4,7 +4,7 @@
   --navy:#0a1a33; --navy2:#10264a; --navy3:#173562; --cyan:#22c6ee; --cyan2:#0b8fb6;
   --bg:#f1f4f9; --card:#fff; --ink:#0f1b2d; --mut:#5a6a7f; --line:#dfe6ef; --soft:#eef3f8;
   --ok:#1b9a57; --okbg:#e8f6ee; --ko:#d4443b; --kobg:#fdecea; --warn:#b26b00;
-  --c1:#0b86b8; --c2:#6b4fa0; --c3:#1f8f5f; --c4:#0e6b6b; --c5:#c2562a; --c71:#0e8fa0; --c72:#1a7fb8; --c73:#12907a; --c74:#2d6fb5; --c75:#0b7d8c; --c81:#0e8fa0; --c82:#1a7fb8; --c83:#12907a; --c84:#2d6fb5; --c85:#0b7d8c; --c91:#6aa312; --c92:#4d8b1a; --c93:#2f8f4e; --c94:#5f8f12; --c95:#3c7d2a; --c11:#6a4fc4; --c12:#0f8f86; --c13:#b5367a; --c14:#2f6fd0; --c15:#c0392b;
+  --c1:#0b86b8; --c2:#6b4fa0; --c3:#1f8f5f; --c4:#0e6b6b; --c5:#c2562a; --c71:#0e8fa0; --c72:#1a7fb8; --c73:#12907a; --c74:#2d6fb5; --c75:#0b7d8c; --c81:#0e8fa0; --c82:#1a7fb8; --c83:#12907a; --c84:#2d6fb5; --c85:#0b7d8c; --c80:#0e8fa0; --c90:#6aa312; --c91:#6aa312; --c92:#4d8b1a; --c93:#2f8f4e; --c94:#5f8f12; --c95:#3c7d2a; --c11:#6a4fc4; --c12:#0f8f86; --c13:#b5367a; --c14:#2f6fd0; --c15:#c0392b;
   --c21:#2e8b57; --c22:#7a5c1e; --c23:#b23a48; --c31:#1d6fa5; --c32:#5b4bb7; --c33:#0f8a8a; --c34:#c2562a; --c41:#9c2b2b; --c42:#b5651d; --c43:#a3263e; --c44:#7d2a8c; --c35:#2a7d4f; --c51:#a8742a; --c52:#5e7a2e;
   --r:14px; --sh:0 1px 2px rgba(10,26,51,.06),0 6px 22px rgba(10,26,51,.06);
   --side:290px; --hov:#f6f9fc; --ink2:#2f4157; --line2:#eef2f6; --track:#e5ebf2; --sel:#e6f6fc; --top:60px;
@@ -1759,3 +1759,37 @@ html[data-theme="dark"] .nonenote{background:#3a2b0e;color:#f1c66d;border-color:
 .qt.qw{font-family:'WarshFont','Scheherazade New',serif;line-height:2.3}
 .qbn{font-size:calc(var(--qfs,30px)*.7);opacity:.85}
 .qbar0{margin-top:8px}
+.solt .bi{margin:0 0 8px}
+.solt .bi.snote p{color:var(--ink2)}
+.solt .bi.sfoot p{font-size:.86em;opacity:.8}
+.solt .bi .en p,.solt .bi .ar p{margin:2px 0}
+.solt .bi .ar p{font-family:var(--fa)}
+/* دروس محوّلة من PDF إلى نص (البيوفيزياء، البوتانيك) */
+.lesson .yc{display:inline;background:color-mix(in srgb,#f5a00b 16%,var(--card));color:#9a5b00;border:1px solid color-mix(in srgb,#f5a00b 60%,var(--card));border-radius:999px;padding:0 6px;font:600 .8em var(--fl);white-space:nowrap;margin:0 2px}
+.lesson .ptag{display:inline;background:#0f8a5f;color:#fff;border-radius:999px;padding:0 8px;font-size:.8em;font-weight:700;margin:0 6px;white-space:nowrap}
+.lesson .pbox{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:10px 0;background:var(--card)}
+.lesson .pbox>p:last-child{margin-bottom:2px}
+.lesson .pbox.fg{background:color-mix(in srgb,#1b9a57 9%,var(--card));border-color:color-mix(in srgb,#1b9a57 35%,var(--card))}
+.lesson .pbox.fy{background:color-mix(in srgb,#f0a020 10%,var(--card));border-color:color-mix(in srgb,#f0a020 40%,var(--card))}
+.lesson .pbox.fr{background:color-mix(in srgb,#d4443b 8%,var(--card));border-color:color-mix(in srgb,#d4443b 35%,var(--card))}
+.lesson .pbox.fb{background:color-mix(in srgb,#1f8fe0 8%,var(--card));border-color:color-mix(in srgb,#1f8fe0 35%,var(--card))}
+.lesson .pbox.fv{background:color-mix(in srgb,#7b4bd8 8%,var(--card));border-color:color-mix(in srgb,#7b4bd8 35%,var(--card))}
+.lesson .pbox.fn{background:var(--soft)}
+.lesson .pbox.og{border-color:color-mix(in srgb,#1b9a57 45%,var(--card))}.lesson .pbox.oy{border-color:color-mix(in srgb,#f0a020 55%,var(--card))}
+.lesson .pbox.or{border-color:color-mix(in srgb,#d4443b 45%,var(--card))}.lesson .pbox.ob{border-color:color-mix(in srgb,#1f8fe0 45%,var(--card))}.lesson .pbox.ov{border-color:color-mix(in srgb,#7b4bd8 45%,var(--card))}
+.lesson .pbar{background:#0d3b2e;border-radius:8px;padding:4px 12px;margin:10px 0;font-weight:700}
+.lesson .pbar p,.lesson .pbar p[dir]{color:#fff;margin:2px 0}
+.lesson table.pt{border-collapse:collapse;width:100%;font-size:13.5px;margin:4px 0}
+.lesson table.pt th{background:#0a2a20;color:#fff;padding:4px 6px;font-weight:700;unicode-bidi:plaintext}
+.lesson table.pt td{border:1px solid var(--line);padding:3px 6px;text-align:center}
+.lesson table.pt td.dx,.lesson table.pt th.dx{unicode-bidi:isolate}
+.lesson .bi .pbox{margin:6px 0}
+.lesson .bi>.ar>p:first-child,.lesson .bi>.en>p:first-child{margin-top:0}
+.lesson figure.pg.fig{margin:8px auto;width:100%}
+.lesson .bqy{font:600 12px var(--fl);color:#9a5b00}
+.lesson .bqo .en{font-family:var(--fl)}
+.lesson .bqs .bi{border-top:1px dashed var(--line)}
+.lesson .bqa{direction:rtl;text-align:right}
+.lesson figure.pg.pfx.wide.ok{height:auto!important;overflow:hidden!important}
+.lesson figure.pg.pfx.wide.ok img{width:100%!important;height:auto!important;max-width:100%!important}
+.lesson figure.pg.pfx{box-shadow:none;border:0;background:transparent}

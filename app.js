@@ -3,13 +3,13 @@ import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
   YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport
-} from './firebase.js?v=132';
-import { mountPdf } from './pdfv.js?v=132';
-import { fmt, typeset } from './rich.js?v=132';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=132';
-import './adhkar.js?v=132';
-import './pomodoro.js?v=132';
-import './quranremind.js?v=132';
+} from './firebase.js?v=134';
+import { mountPdf } from './pdfv.js?v=134';
+import { fmt, typeset } from './rich.js?v=134';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=134';
+import './adhkar.js?v=134';
+import './pomodoro.js?v=134';
+import './quranremind.js?v=134';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -227,7 +227,7 @@ window.addEventListener('appinstalled', () => { installEvt = null; renderUser();
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); }); }
 
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 132;
+const APP_V = 134;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -425,6 +425,12 @@ function start(remote) {
 }
 
 /* ---------- التنقل ---------- */
+// الملخص الشامل للمادة: يُعرض في قارئ PDF نفسه (مع الملاحظات) كأنه شابيطر مستقل
+function sumCh() {
+  const S = M && M.summary;
+  if (!S || !S.pdf || !S.pdf.length) return null;
+  return { id: S.id, en: S.en, ar: S.ar, pdf: S.pdf, pdfR: S.pdfR, pdfT: S.pdfT, sub: CURS, back: '#/', href: '#/summary' };
+}
 function parse() {
   const raw = (location.hash || '#/').replace(/^#\/?/, '');
   const h = raw.split('/').filter(Boolean);
@@ -432,6 +438,7 @@ function parse() {
   if (!h.length) return { v: 'home' };
   if (h[0] === 's' && h[1]) return { v: 'subj', key: h[1] };
   if (h[0] === 'stats') return { v: 'stats' };
+  if (h[0] === 'summary' && sumCh()) return { v: 'pdf', ch: sumCh(), i: h[1] ? n(h[1]) - 1 : null };
   if (h[0] === 'mistakes') return { v: 'mistakes' };
   if (h[0] === 'fav') return { v: 'fav' };
   if (h[0] === 'mine') return { v: 'mine', tab: h[1] || 'bm' };
@@ -508,6 +515,7 @@ function side(r) {
     '<a class="sl' + (r.v === 'progress' ? ' on' : '') + '" href="#/progress"><i class="ico">↗</i>تقدّمي</a>' +
     (OTHER_OK ? '<a class="sl yr" href="?y=' + OTHER_Y + '"><i class="ico">⇄</i>الانتقال إلى ' + OTHER_AR + '</a>' : '') +
     (M.overview && M.overview.length ? '<a class="sl' + (r.v === 'stats' ? ' on' : '') + '" href="#/stats"><i class="ico">▤</i>الإحصائيات وخطة المراجعة</a>' : '') +
+    (sumCh() ? '<a class="sl' + (r.v === 'pdf' && r.ch && r.ch.href ? ' on' : '') + '" href="#/summary"><i class="ico">📘</i>الملخص الشامل</a>' : '') +
     '<p class="sh">أدوات المراجعة</p>' +
     '<a class="sl' + (r.v === 'review' && r.src === 'today' ? ' on' : '') + '" href="#/today"><i class="ico">↻</i>مراجعة اليوم' + (nd ? '<em class="lat live">' + nd + '</em>' : '') + '</a>' +
     '<a class="sl' + (r.v === 'cards' || r.v === 'deck' ? ' on' : '') + '" href="#/cards"><i class="ico">❐</i>بطاقات المراجعة' + (fcDueAll() ? '<em class="lat live">' + fcDueAll() + '</em>' : '') + '</a>' +
@@ -829,6 +837,7 @@ function home() {
     '<a class="tool cards" href="#/cards"><i>❐</i><b>بطاقات المراجعة</b><small>' + (fcDueAll() ? '<span class="lat">' + fcDueAll() + '</span> بطاقة حان موعدها' : 'التعاريف والقوانين في بطاقات سريعة') + '</small></a>' +
     '</div>' +
     (M.overview && M.overview.length ? '<a class="ovban" href="#/stats">' + bgDiv(M.overview[0].img, 'ovimg') + '<span class="ovtx"><b>📊 ' + esc(M.overview[0].ar || 'إحصائيات الامتحان') + '</b><small>كم سؤالاً جاء من كل درس في كل سنة، ووزن كل درس في الامتحان</small><i>افتح ←</i></span></a>' : '') +
+    (sumCh() ? '<a class="ovban sumban" href="#/summary">' + bgDiv(M.summary.pdf[0], 'ovimg') + '<span class="ovtx"><b>📘 الملخص الشامل</b><small>' + esc(M.summary.ar) + ' · <span class="lat">' + M.summary.pdf.length + '</span> صفحة · اكتب ملاحظاتك عليه</small><i>افتح ←</i></span></a>' : '') +
     '<h2 class="h2">الشابيطرات</h2><div class="cgrid">' + cards + '</div></div>';
   hydrate();
 }
@@ -1010,7 +1019,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=132').then((m) => m.mountAI({
+  import('./ai.js?v=134').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)

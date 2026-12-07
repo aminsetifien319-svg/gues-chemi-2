@@ -3,13 +3,13 @@ import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
   YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport
-} from './firebase.js?v=135';
-import { mountPdf } from './pdfv.js?v=135';
-import { fmt, typeset } from './rich.js?v=135';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=135';
-import './adhkar.js?v=135';
-import './pomodoro.js?v=135';
-import './quranremind.js?v=135';
+} from './firebase.js?v=136';
+import { mountPdf } from './pdfv.js?v=136';
+import { fmt, typeset } from './rich.js?v=136';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=136';
+import './adhkar.js?v=136';
+import './pomodoro.js?v=136';
+import './quranremind.js?v=136';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -46,6 +46,7 @@ try { const l = localStorage.getItem('gueschemi.qlang'); if (l === 'en' || l ===
    التقدّم: محفوظ في المتصفح + في حساب الطالب
    ================================================================= */
 const cn = (ch) => (ch && (ch.num || ch.id)) || '';
+const chT = (ch) => (ch && ch.part === 'tp' ? 'TP ' : 'CH ') + cn(ch);   // «CH 3» للدروس، «TP 3» للأعمال التطبيقية
 const allCh = () => SUBJ.reduce((a, x) => a.concat(MS[x.key] ? MS[x.key].chapters : []), []);
 const chById = (id) => allCh().find((c) => c.id === id) || { id: id };
 const inS = (k) => !!(ITEMS[k] && ITEMS[k].ch.sub === CURS);
@@ -227,7 +228,7 @@ window.addEventListener('appinstalled', () => { installEvt = null; renderUser();
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); }); }
 
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 135;
+const APP_V = 136;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -803,15 +804,17 @@ const crumbs = (items) => '<nav class="crumb"><a href="#/">الرئيسية</a>'
    ================================================================= */
 function home() {
   let tp = 0, tr = 0, tq = 0, ta = 0, tok = 0;
-  const cards = M.chapters.map((ch) => {
+  const card = (ch) => {
     const s = chStats(ch); tp += s.pages; tr += s.read; tq += s.qn; ta += s.qa; tok += s.qok;
     const off = ch.qcm.find((x) => x.key === 'official'), pro = ch.qcm.find((x) => x.key === 'proposed');
     return '<a class="ccard' + (isCov(ch) ? ' cov' : '') + '" href="#/c/' + ch.id + '" style="--c:var(--c' + ch.id + ')">' + (isCov(ch) ? bgDiv(ch.cover, 'cban') : '') +
-      '<span class="cnum"><small>CH</small><b class="lat">' + cn(ch) + '</b></span>' + (isCov(ch) ? '' : '<span class="cart">' + chArt(ch) + '</span>') +
+      '<span class="cnum"><small>' + (ch.part === 'tp' ? 'TP' : 'CH') + '</small><b class="lat">' + cn(ch) + '</b></span>' + (isCov(ch) ? '' : '<span class="cart">' + chArt(ch) + '</span>') +
       '<span class="ctx"><span class="lat en">' + esc(ch.en) + '</span><span class="ar">' + esc(ch.ar) + '</span><span class="tp lat">' + esc(ch.topics) + '</span>' +
       '<span class="facts">' + (ch.share != null ? '<span><b class="lat">' + ch.share + '%</b> من الامتحان</span>' : '') + '<span><b class="lat">' + s.pages + '</b> صفحة</span><span><b class="lat">' + (off ? off.q.length : 0) + '</b> رسمي</span><span><b class="lat">' + (pro ? pro.q.length : 0) + '</b> مقترح</span></span>' +
       '<span class="pbar"><i style="width:' + pct(s.read, s.pages) + '%"></i></span><span class="pl">الدروس <b class="lat">' + s.read + '/' + s.pages + '</b> · الكيسيام <b class="lat">' + s.qa + '/' + s.qn + '</b>' + (s.qa ? ' · صحيح <b class="lat">' + pct(s.qok, s.qa) + '%</b>' : '') + '</span></span></a>';
-  }).join('');
+  };
+  const cours = M.chapters.filter((c) => c.part !== 'tp'), tps = M.chapters.filter((c) => c.part === 'tp');
+  const cards = cours.map(card).join(''), tpCards = tps.map(card).join('');
   const nOff = Object.keys(ITEMS).filter((k) => inS(k) && ITEMS[k].set.key === 'official' && !isOpen(k)).length, nPro = Object.keys(ITEMS).filter((k) => inS(k) && ITEMS[k].set.key !== 'official').length;
   const first = (me.name || '').split(' ')[0];
   const nw = wrongKeys().length, nf = favKeys().length + favPages().length, nd = dueKeys().length, lastEx = prog.hist[0];
@@ -838,7 +841,8 @@ function home() {
     '</div>' +
     (M.overview && M.overview.length ? '<a class="ovban" href="#/stats">' + bgDiv(M.overview[0].img, 'ovimg') + '<span class="ovtx"><b>📊 ' + esc(M.overview[0].ar || 'إحصائيات الامتحان') + '</b><small>كم سؤالاً جاء من كل درس في كل سنة، ووزن كل درس في الامتحان</small><i>افتح ←</i></span></a>' : '') +
     (sumCh() ? '<a class="ovban sumban" href="#/summary">' + bgDiv(M.summary.pdf[0], 'ovimg') + '<span class="ovtx"><b>📘 الملخص الشامل</b><small>' + esc(M.summary.ar) + ' · <span class="lat">' + M.summary.pdf.length + '</span> صفحة · اكتب ملاحظاتك عليه</small><i>افتح ←</i></span></a>' : '') +
-    '<h2 class="h2">الشابيطرات</h2><div class="cgrid">' + cards + '</div></div>';
+    (tps.length ? '<h2 class="h2">الدروس <small class="lat">Cours</small></h2>' : '<h2 class="h2">الشابيطرات</h2>') + '<div class="cgrid">' + cards + '</div>' +
+    (tps.length ? '<h2 class="h2" id="tp">الأعمال التطبيقية <small class="lat">TP · Practical work</small></h2><div class="cgrid">' + tpCards + '</div>' : '') + '</div>';
   hydrate();
 }
 
@@ -868,8 +872,8 @@ function chapter(ch) {
       '<span class="pbar"><i style="width:' + pct(a, set.q.length) + '%"></i></span><span class="pl">' + (a ? 'أجبت عن <b class="lat">' + a + '/' + set.q.length + '</b> · صحيح <b class="lat">' + ok + '</b>' : 'لم تبدأ بعد') + '</span><span class="go">' + (a && a < set.q.length ? 'تابع' : a ? 'راجع' : 'ابدأ') + ' ←</span></a>';
   }).join('');
   const nw = wrongKeys(ch.id).length;
-  VIEW.innerHTML = '<div class="chero' + (isCov(ch) ? ' cov' : '') + '" style="--c:var(--c' + ch.id + ')">' + (isCov(ch) ? bgDiv(ch.cover, 'chero-bg') : '<div class="chart-bg">' + chArt(ch, 'art big') + '</div>') + '<div class="wrap chero-in"><div class="ctext"><nav class="crumb inv"><a href="#/">الرئيسية</a><span>›</span><b>CH ' + cn(ch) + '</b></nav>' +
-    '<p class="kick lat">Chapter ' + cn(ch) + '</p><h1><span class="lat">' + esc(ch.en) + '</span><span class="ar">' + esc(ch.ar) + '</span></h1><p class="tp lat">' + esc(ch.topics) + '</p>' +
+  VIEW.innerHTML = '<div class="chero' + (isCov(ch) ? ' cov' : '') + '" style="--c:var(--c' + ch.id + ')">' + (isCov(ch) ? bgDiv(ch.cover, 'chero-bg') : '<div class="chart-bg">' + chArt(ch, 'art big') + '</div>') + '<div class="wrap chero-in"><div class="ctext"><nav class="crumb inv"><a href="#/">الرئيسية</a><span>›</span><b>' + chT(ch) + '</b></nav>' +
+    '<p class="kick lat">' + (ch.part === 'tp' ? 'Practical ' : 'Chapter ') + cn(ch) + '</p><h1><span class="lat">' + esc(ch.en) + '</span><span class="ar">' + esc(ch.ar) + '</span></h1><p class="tp lat">' + esc(ch.topics) + '</p>' +
     (ch.share != null ? '<div class="chips"><span><b class="lat">' + ch.share + '%</b> من أسئلة الامتحان</span><span>الترتيب <b class="lat">#' + ch.rank + '</b></span><span><b class="lat">' + ch.app + '</b> ظهوراً في الامتحانات</span></div>' : '<div class="chips"><span><b class="lat">' + FLOW[ch.id].length + '</b> صفحة</span><span><b class="lat">' + ch.qcm.reduce((a, x) => a + x.q.length, 0) + '</b> سؤال كيسيام</span></div>') +
     '<p class="acts"><a class="btn pri" href="#/c/' + ch.id + '/p/' + FLOW[ch.id][0].n + '">' + (s.read ? 'تابع الدروس' : 'ابدأ الدرس') + ' ←</a><a class="btn ghost" href="#/c/' + ch.id + '/q/official">كيسيام الامتحانات</a>' + (ch.pdf && ch.pdf.length ? '<a class="btn ghost" href="#/c/' + ch.id + '/pdf">📄 الدرس كاملاً PDF</a>' : '') + (ch.info ? '<a class="btn ghost" href="#/c/' + ch.id + '/info">▦ الملخص في صورة</a>' : '') + dlBtn(ch) + '</p></div>' +
     '<div class="ccover' + (ch.ratio ? ' tall' : '') + '">' + fig(ch.cover, 'cover', ch.ratio || '16 / 9') + '</div></div></div>' +
@@ -1019,7 +1023,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=135').then((m) => m.mountAI({
+  import('./ai.js?v=136').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)
@@ -1038,7 +1042,7 @@ function pdfPage(ch, i) {
 /* الملخص البصري (Infographic): كل الدرس في صورة واحدة للمراجعة السريعة */
 function infoPage(ch) {
   if (!readP('i' + ch.id)) { prog.r['i' + ch.id] = now(); save(); }
-  VIEW.innerHTML = '<div class="wrap reader infopg">' + crumbs([['CH ' + cn(ch) + ' · ' + esc(ch.ar), '#/c/' + ch.id], ['الملخص في صورة']]) +
+  VIEW.innerHTML = '<div class="wrap reader infopg">' + crumbs([[chT(ch) + ' · ' + esc(ch.ar), '#/c/' + ch.id], ['الملخص في صورة']]) +
     '<header class="rhead" style="--c:var(--c' + ch.id + ')">' + (isCov(ch) ? bgDiv(ch.cover, 'rart rcov') : '<span class="rart">' + chArt(ch) + '</span>') +
     '<div><p class="kick"><span>الملخص في صورة</span><span class="lat"> · Infographic</span></p><h1 class="lat">' + esc(ch.en) + '</h1><p class="sub">' + esc(ch.ar) + ' · مراجعة سريعة لكل الدرس قبل الامتحان</p></div></header>' +
     '<p class="hint"><button type="button" class="btn sm" data-zoom>⤢ تكبير وملء الشاشة</button><span>اضغط على الصورة لتكبيرها وتحريكها.</span></p>' +
@@ -1054,13 +1058,13 @@ function page(ch, i) {
   const k = secPages.indexOf(p) + 1;
   const nav = (x, dir) => x ? '<a class="pn ' + dir + '" data-nav="' + dir + '" href="#/c/' + ch.id + '/p/' + x.n + '"><small>' + (dir === 'prev' ? '→ السابق' : 'التالي ←') + '</small><span class="lat">' + esc(x.t) + '</span></a>' : '<span class="pn empty"></span>';
   const endNext = next ? nav(next, 'next') : '<a class="pn next" data-nav="next" href="#/c/' + ch.id + '/q/official"><small>انتهت الدروس ←</small><span>انتقل إلى كيسيام الامتحانات</span></a>';
-  VIEW.innerHTML = '<div class="wrap reader">' + crumbs([['CH ' + cn(ch) + ' · ' + esc(ch.ar), '#/c/' + ch.id], [esc(p.secAr)]]) +
+  VIEW.innerHTML = '<div class="wrap reader">' + crumbs([[chT(ch) + ' · ' + esc(ch.ar), '#/c/' + ch.id], [esc(p.secAr)]]) +
     '<header class="rhead" style="--c:var(--c' + ch.id + ')">' + (isCov(ch) ? bgDiv(ch.cover, 'rart rcov') : '<span class="rart">' + chArt(ch) + '</span>') + '<div><p class="kick"><span>' + esc(p.secAr) + '</span>' + (p.rev ? '' : '<span class="lat"> · ' + esc(p.sec) + '</span>') + '</p><h1 class="lat">' + esc(p.t) + '</h1><p class="artitle" dir="rtl" data-artitle></p></div>' +
     '<div class="rmeta">' + star('p' + p.n, true) + '<span class="lat" dir="ltr">' + k + ' / ' + secPages.length + '</span><span class="sep"></span><span>صفحة <b class="lat">' + (i + 1) + '</b> من <b class="lat">' + list.length + '</b></span></div></header>' +
     '<div class="rbar"><i style="width:' + pct(i + 1, list.length) + '%;background:var(--c' + ch.id + ')"></i></div>' +
     '<div class="rtools">' + modeSwitch('p') + (viewMode !== 'orig' && ch.text ? langSwitch() : '') + '</div>' +
     vidBox(ch, p) + '<div class="lbody" id="lbody">' + (viewMode === 'orig' || !ch.text ? origFigs(ch, p) + '<p class="hint"><button type="button" class="btn sm" data-zoom>⤢ تكبير وملء الشاشة</button><span>على الهاتف: أدِر الشاشة أفقياً أو استعمل زر التكبير.</span></p>' : loading) + '</div>' +
-    '<p class="repline"><button type="button" class="btn sm ghost2 rep" data-act="report" data-kind="page" data-label="' + esc(subj(ch.sub).ar + ' · CH ' + cn(ch) + ' ' + ch.ar + ' · ' + p.secAr + ' · صفحة ' + (i + 1)) + '" data-href="#/c/' + ch.id + '/p/' + p.n + '">⚑ وجدت خطأ في هذه الصفحة؟</button></p>' +
+    '<p class="repline"><button type="button" class="btn sm ghost2 rep" data-act="report" data-kind="page" data-label="' + esc(subj(ch.sub).ar + ' · ' + chT(ch) + ' ' + ch.ar + ' · ' + p.secAr + ' · صفحة ' + (i + 1)) + '" data-href="#/c/' + ch.id + '/p/' + p.n + '">⚑ وجدت خطأ في هذه الصفحة؟</button></p>' +
     '<div class="pnav">' + nav(prev, 'prev') + endNext + '</div></div>';
   hydrate();
   chText(ch).then((T) => {
@@ -1128,13 +1132,13 @@ function qscreen(ctx) {
   const lessonLink = q.p ? '<a href="#/c/' + it.ch.id + '/p/' + q.p + '">افتح الدرس ←</a>' : '<a href="#/c/' + it.ch.id + '">افتح الدروس ←</a>';
   const verdict = r && open ? '<div class="verdict open" role="status"><b>📖 هذا السؤال بلا تصحيح في الملف</b><span>إجابتك: <b class="lat">' + esc(r.s) + '</b> · اعتمد على الدرس في حلك. ' + lessonLink + '</span></div>' : r ? '<div class="verdict ' + (r.ok ? 'ok' : 'ko') + '" role="status"><b>' + (r.ok ? '✓ إجابة صحيحة' : r.s ? '✗ إجابة غير صحيحة' : '— لم تُجب عن هذا السؤال') + '</b><span>' + (r.s ? 'إجابتك: <b class="lat">' + esc(ansLbl(r.s)) + '</b> · ' : '') + 'الصحيح: <b class="lat">' + esc(ansLbl(q.ans)) + '</b></span></div>' : '';
   const years = (open ? '<span class="yrs nokey">بدون تصحيح · اعتمد على الدرس</span>' : '') + (q.years && q.years.length ? '<span class="yrs">ظهر في: <b class="lat">' + q.years.join(' · ') + '</b>' + (q.years.length > 1 ? ' <em class="lat">×' + q.years.length + '</em>' : '') + '</span>' : (it.set.key === 'proposed' ? '<span class="yrs">سؤال مقترح</span>' : ''));
-  const src = mode === 'practice' ? '' : '<a class="srcq" href="#/c/' + it.ch.id + '/q/' + it.set.key + '/' + (it.i + 1) + '" style="--c:var(--c' + it.ch.id + ')"><b class="lat">CH ' + cn(it.ch) + '</b> ' + KIND_AR[it.set.key] + ' · س<span class="lat">' + q.n + '</span></a>';
+  const src = mode === 'practice' ? '' : '<a class="srcq" href="#/c/' + it.ch.id + '/q/' + it.set.key + '/' + (it.i + 1) + '" style="--c:var(--c' + it.ch.id + ')"><b class="lat">' + chT(it.ch) + '</b> ' + KIND_AR[it.set.key] + ' · س<span class="lat">' + q.n + '</span></a>';
   const flagged = live && prog.exam.flag && prog.exam.flag[key];
   let action = '';
   if (live) action = '<button type="button" class="btn ghost2 flag' + (flagged ? ' on' : '') + '" data-q="flag">' + (flagged ? '⚑ مُعلَّم للمراجعة' : '⚐ علّم للمراجعة') + '</button>';
   else if (!r) action = '<button type="button" class="btn pri check" data-q="check"' + (sel.length ? '' : ' disabled') + '>تحقّق من الإجابة</button>';
   if (!live && it.ch.text) action += '<button type="button" class="btn ghost2 aiq" data-act="aiq">✨ اشرح مع Gemini</button>';
-  if (!live) action += '<button type="button" class="btn ghost2 rep" data-act="report" data-kind="q" data-label="' + esc(subj(it.ch.sub).ar + ' · CH ' + cn(it.ch) + ' ' + it.ch.ar + ' · ' + KIND_AR[it.set.key] + ' س' + it.q.n) + '" data-href="#/c/' + it.ch.id + '/q/' + it.set.key + '/' + (it.i + 1) + '" title="أبلغ عن خطأ في هذا السؤال">⚑ خطأ؟</button>';
+  if (!live) action += '<button type="button" class="btn ghost2 rep" data-act="report" data-kind="q" data-label="' + esc(subj(it.ch.sub).ar + ' · ' + chT(it.ch) + ' ' + it.ch.ar + ' · ' + KIND_AR[it.set.key] + ' س' + it.q.n) + '" data-href="#/c/' + it.ch.id + '/q/' + it.set.key + '/' + (it.i + 1) + '" title="أبلغ عن خطأ في هذا السؤال">⚑ خطأ؟</button>';
   const prevB = i > 0 && !(ctx.noPrev) ? '<a class="btn" data-nav="prev" href="' + ctx.href(i - 1) + '">→ السابق</a>' : '<span></span>';
   const nextB = ctx.nextBtn ? ctx.nextBtn(i) : (i < keys.length - 1 ? '<a class="btn' + (r || live ? ' pri' : '') + '" data-nav="next" href="' + ctx.href(i + 1) + '">التالي ←</a>' : (ctx.end || '<span></span>'));
   const mid = mode === 'practice' && r ? '<button type="button" class="btn ghost2" data-q="retry">أعد هذا السؤال</button>' : '<span></span>';
@@ -1178,7 +1182,7 @@ function practice(r) {
     mode: 'practice', keys: keys, i: r.i, href: (j) => base + (j + 1), result: res,
     chip: (k) => res(k) ? (res(k).ok ? 'ok' : 'ko') : '',
     end: '<a class="btn" href="#/c/' + ch.id + '">رجوع للشابيطر</a>', set: set, ch: ch,
-    top: crumbs([['CH ' + cn(ch) + ' · ' + esc(ch.ar), '#/c/' + ch.id], [esc(set.ar)]]) +
+    top: crumbs([[chT(ch) + ' · ' + esc(ch.ar), '#/c/' + ch.id], [esc(set.ar)]]) +
       '<header class="qhead"><div><p class="kick">' + (set.key === 'official' ? 'EXAM' : 'PROPOSED') + ' · <span class="lat">' + esc(ch.en) + '</span></p><h1>' + esc(set.ar) + '</h1></div>' + sc.html + '</header>' +
       '<div class="rbar"><i style="width:' + pct(sc.a, n) + '%;background:var(--c' + ch.id + ')"></i></div>' + summary
   });
@@ -1197,7 +1201,7 @@ function review(r) {
   const keys = revLists[r.src];
   const isW = r.src.indexOf('wrong') === 0, cid = isW ? parseInt(r.src.slice(5), 10) || 0 : 0;
   const back = isW ? ['أخطائي', '#/mistakes'] : REV_T[r.src] || ['المراجعة', '#/'];
-  const title = isW ? 'مراجعة الأخطاء' + (cid ? ' · CH ' + cn(chById(cid)) : '') : r.src === 'today' ? 'مراجعة اليوم' : 'مراجعة المفضلة';
+  const title = isW ? 'مراجعة الأخطاء' + (cid ? ' · ' + chT(chById(cid)) : '') : r.src === 'today' ? 'مراجعة اليوم' : 'مراجعة المفضلة';
   if (!keys.length) {
     const nextDue = Object.keys(prog.sr).map((k) => prog.sr[k]).filter((x) => x && !x.done).map((x) => x.due).sort((a, b) => a - b)[0];
     VIEW.innerHTML = '<div class="wrap narrow">' + crumbs([[title]]) +
@@ -1227,7 +1231,7 @@ function mistakes() {
       '<span class="mc"><b class="lat">' + w.length + '</b> خطأ من <span class="lat">' + done + '</span> محلول</span>' +
       (w.length ? '<a class="btn sm pri" href="#/review/wrong' + ch.id + '/1">راجع</a>' : '<span class="okc">✓</span>') + '</div>';
   }).join('');
-  const chips = all.map((k) => '<a class="mq" href="#/c/' + ITEMS[k].ch.id + '/q/' + ITEMS[k].set.key + '/' + (ITEMS[k].i + 1) + '" style="--c:var(--c' + ITEMS[k].ch.id + ')"><b class="lat">CH' + cn(ITEMS[k].ch) + '</b> ' + KIND_AR[ITEMS[k].set.key] + ' <span class="lat">' + ITEMS[k].q.n + '</span></a>').join('');
+  const chips = all.map((k) => '<a class="mq" href="#/c/' + ITEMS[k].ch.id + '/q/' + ITEMS[k].set.key + '/' + (ITEMS[k].i + 1) + '" style="--c:var(--c' + ITEMS[k].ch.id + ')"><b class="lat">' + chT(ITEMS[k].ch) + '</b> ' + KIND_AR[ITEMS[k].set.key] + ' <span class="lat">' + ITEMS[k].q.n + '</span></a>').join('');
   VIEW.innerHTML = '<div class="wrap narrow">' + crumbs([['أخطائي']]) +
     '<header class="phead"><h1>أخطائي</h1><p>كل سؤال أجبت عنه خطأً، في التدريب أو في الامتحان التجريبي، يظهر هنا حتى تصححه.</p></header>' +
     '<div class="mhead card"><div><b class="lat big">' + all.length + '</b><span>سؤالاً تحتاج مراجعة</span></div>' + (all.length ? '<a class="btn pri" href="#/review/wrong/1">راجع كل الأخطاء ←</a>' : '<a class="btn pri" href="#/exam">جرّب امتحاناً تجريبياً</a>') + '</div>' +
@@ -1325,7 +1329,7 @@ async function minePage(tab) {
     '<header class="phead"><h1>📌 مراجعتي</h1><p>كل ما ظلّلته وعلّمته وغطّيته بشريط المراجعة وكتبته في الدروس PDF. اضغط على رقم الصفحة لتفتحها.</p></header>' +
     '<div class="minetabs">' + MINE_TABS.map((t) => '<a href="#/mine/' + t[0] + '" class="' + (t[0] === cur ? 'on' : '') + '">' + t[1] + ' <span class="lat">' + res[t[0]].length + '</span></a>').join('') + '</div>' +
     (cur === 'tp' && L.length ? '<p class="acts" style="margin:0 0 10px"><button type="button" class="btn sm" data-act="tpall">👀 كشف الكل / إخفاء الكل</button></p>' : '') +
-    (L.length ? Object.keys(byCh).map((id) => { const ch = byCh[id][0].ch; return '<section class="minech" style="--c:var(--c' + ch.id + ')"><h2 class="h2"><span class="lat">CH ' + cn(ch) + '</span> ' + esc(ch.ar) + ' <small class="lat">' + byCh[id].length + '</small></h2>' + byCh[id].sort(order).map(item).join('') + '</section>'; }).join('')
+    (L.length ? Object.keys(byCh).map((id) => { const ch = byCh[id][0].ch; return '<section class="minech" style="--c:var(--c' + ch.id + ')"><h2 class="h2"><span class="lat">' + chT(ch) + '</span> ' + esc(ch.ar) + ' <small class="lat">' + byCh[id].length + '</small></h2>' + byCh[id].sort(order).map(item).join('') + '</section>'; }).join('')
       : '<div class="empty card"><b>لا شيء هنا بعد</b><p>' + empty[cur] + '</p></div>') + '</div>';
 }
 function quranPage(r) {
@@ -1336,8 +1340,8 @@ function quranPage(r) {
 }
 function favorites() {
   const pages = favPages(), qs = favKeys();
-  const pl = pages.map((x) => '<a class="tile" href="#/c/' + x.ch.id + '/p/' + x.p.n + '" style="border-color:var(--c' + x.ch.id + ')"><b>' + esc(x.p.secAr) + ' <small class="lat">CH ' + cn(x.ch) + '</small></b><small class="lat">' + esc(x.p.t) + '</small></a>').join('');
-  const ql = qs.map((k) => '<a class="mq" href="#/c/' + ITEMS[k].ch.id + '/q/' + ITEMS[k].set.key + '/' + (ITEMS[k].i + 1) + '" style="--c:var(--c' + ITEMS[k].ch.id + ')"><b class="lat">CH' + cn(ITEMS[k].ch) + '</b> ' + KIND_AR[ITEMS[k].set.key] + ' <span class="lat">' + ITEMS[k].q.n + '</span>' + (res(k) ? (res(k).ok ? ' <i class="okc">✓</i>' : ' <i class="koc">✗</i>') : '') + '</a>').join('');
+  const pl = pages.map((x) => '<a class="tile" href="#/c/' + x.ch.id + '/p/' + x.p.n + '" style="border-color:var(--c' + x.ch.id + ')"><b>' + esc(x.p.secAr) + ' <small class="lat">' + chT(x.ch) + '</small></b><small class="lat">' + esc(x.p.t) + '</small></a>').join('');
+  const ql = qs.map((k) => '<a class="mq" href="#/c/' + ITEMS[k].ch.id + '/q/' + ITEMS[k].set.key + '/' + (ITEMS[k].i + 1) + '" style="--c:var(--c' + ITEMS[k].ch.id + ')"><b class="lat">' + chT(ITEMS[k].ch) + '</b> ' + KIND_AR[ITEMS[k].set.key] + ' <span class="lat">' + ITEMS[k].q.n + '</span>' + (res(k) ? (res(k).ok ? ' <i class="okc">✓</i>' : ' <i class="koc">✗</i>') : '') + '</a>').join('');
   VIEW.innerHTML = '<div class="wrap narrow">' + crumbs([['المفضلة']]) +
     '<header class="phead"><h1>المفضلة</h1><p>اضغط على النجمة ☆ في أي صفحة درس أو سؤال ليُحفظ هنا.</p></header>' +
     (!pages.length && !qs.length ? '<div class="empty card"><b>لا شيء في المفضلة بعد</b><p>افتح أي درس أو سؤال واضغط ☆.</p></div>' : '') +
@@ -1393,7 +1397,7 @@ function deck(ch, all) {
     FS = { cid: ch.id, all: all, list: list.map((c) => c.id), i: 0, flip: false, ok: 0, ko: 0, again: {} };
   }
   const base = '#/cards/' + ch.id + (all ? '/all' : '');
-  const top = crumbs([['بطاقات المراجعة', '#/cards'], ['CH ' + cn(ch) + ' · ' + esc(ch.ar)]]) +
+  const top = crumbs([['بطاقات المراجعة', '#/cards'], [chT(ch) + ' · ' + esc(ch.ar)]]) +
     '<header class="qhead"><div><p class="kick">FLASHCARDS · <span class="lat">' + esc(ch.en) + '</span></p><h1>' + (all ? 'كل البطاقات' : 'بطاقات اليوم') + '</h1></div>' +
     '<div class="qscore"><span>عرفتها <b class="lat okc">' + FS.ok + '</b></span><span>لم أعرفها <b class="lat koc">' + FS.ko + '</b></span></div></header>';
   const n = FS.list.length;
@@ -1485,8 +1489,8 @@ async function runSearch(q) {
   });
   hits.sort((x, y) => y[0] - x[0]);
   const pages = hits.filter((h) => h[1].type === 'p').slice(0, 30), qs = hits.filter((h) => h[1].type === 'q').slice(0, 40);
-  const pr = pages.map(([, d]) => '<a class="sr" href="#/c/' + d.ch.id + '/p/' + d.p.n + '" style="--c:var(--c' + d.ch.id + ')"><span class="sbadge lat">CH ' + cn(d.ch) + '</span><b class="lat">' + esc(d.title) + '</b><small>' + esc(d.sub || '') + '</small><span class="snip" dir="auto">' + snippet(d.body, terms) + '</span></a>').join('');
-  const qr = qs.map(([, d]) => { const it = ITEMS[d.key]; return '<a class="sr" href="#/c/' + it.ch.id + '/q/' + it.set.key + '/' + (it.i + 1) + '" style="--c:var(--c' + it.ch.id + ')"><span class="sbadge lat">CH ' + cn(it.ch) + ' · ' + KIND_AR[it.set.key] + ' ' + it.q.n + '</span><b class="lat" dir="ltr">' + esc(d.title) + '</b><small dir="rtl">' + esc(d.sub) + '</small></a>'; }).join('');
+  const pr = pages.map(([, d]) => '<a class="sr" href="#/c/' + d.ch.id + '/p/' + d.p.n + '" style="--c:var(--c' + d.ch.id + ')"><span class="sbadge lat">' + chT(d.ch) + '</span><b class="lat">' + esc(d.title) + '</b><small>' + esc(d.sub || '') + '</small><span class="snip" dir="auto">' + snippet(d.body, terms) + '</span></a>').join('');
+  const qr = qs.map(([, d]) => { const it = ITEMS[d.key]; return '<a class="sr" href="#/c/' + it.ch.id + '/q/' + it.set.key + '/' + (it.i + 1) + '" style="--c:var(--c' + it.ch.id + ')"><span class="sbadge lat">' + chT(it.ch) + ' · ' + KIND_AR[it.set.key] + ' ' + it.q.n + '</span><b class="lat" dir="ltr">' + esc(d.title) + '</b><small dir="rtl">' + esc(d.sub) + '</small></a>'; }).join('');
   box.innerHTML = (!pages.length && !qs.length ? '<div class="empty card"><b>لا نتائج</b><p>جرّب كلمة أخرى أو تهجئة مختلفة.</p></div>' : '') +
     (pages.length ? '<h2 class="h2">الدروس <small class="lat">' + pages.length + '</small></h2><div class="srs">' + pr + '</div>' : '') +
     (qs.length ? '<h2 class="h2">الأسئلة <small class="lat">' + qs.length + '</small></h2><div class="srs">' + qr + '</div>' : '');
@@ -1524,14 +1528,14 @@ function progressPage() {
   const pts = hist.map((h) => ({ v: pct(h.ok, h.n), l: new Date(h.end).toLocaleDateString('fr-DZ', { day: '2-digit', month: '2-digit' }), tip: h.ok + '/' + h.n }));
   const best = prog.hist.reduce((m, h) => Math.max(m, pct(h.ok, h.n)), 0);
   const weak = per.filter((x) => x.s.qa >= 3).sort((a, b) => a.s.qok / a.s.qa - b.s.qok / b.s.qa);
-  const bars = per.map((x) => { const acc = pct(x.s.qok, x.s.qa); return '<div class="pbrow" style="--c:var(--c' + x.ch.id + ')"><span class="pbl"><b class="lat">CH ' + cn(x.ch) + '</b> ' + esc(x.ch.ar) + '</span><span class="pbar"><i style="width:' + acc + '%"></i></span><b class="lat">' + (x.s.qa ? acc + '%' : '—') + '</b><small class="lat">' + x.s.qok + '/' + x.s.qa + '</small></div>'; }).join('');
+  const bars = per.map((x) => { const acc = pct(x.s.qok, x.s.qa); return '<div class="pbrow" style="--c:var(--c' + x.ch.id + ')"><span class="pbl"><b class="lat">' + chT(x.ch) + '</b> ' + esc(x.ch.ar) + '</span><span class="pbar"><i style="width:' + acc + '%"></i></span><b class="lat">' + (x.s.qa ? acc + '%' : '—') + '</b><small class="lat">' + x.s.qok + '/' + x.s.qa + '</small></div>'; }).join('');
   const sets = ['official', 'proposed'].map((kind) => { let a = 0, ok = 0; Object.keys(ITEMS).forEach((k) => { if (inS(k) && ITEMS[k].set.key === kind && res(k)) { a++; if (res(k).ok) ok++; } }); return '<span><b class="lat">' + pct(ok, a) + '%</b>' + (kind === 'official' ? 'صحيح في الأسئلة الرسمية' : 'صحيح في الأسئلة المقترحة') + '</span>'; }).join('');
   VIEW.innerHTML = '<div class="wrap narrow">' + crumbs([['تقدّمي']]) +
     '<header class="phead"><h1>تقدّمي</h1><p>نتائجك في الامتحانات التجريبية، ودقتك في كل شابيطر، لتعرف أين تركّز.</p></header>' +
     '<div class="kpis light"><span><b class="lat">' + pct(tr, tp) + '%</b>من الدروس مقروءة</span><span><b class="lat">' + ta + '/' + tq + '</b>سؤالاً محلولاً</span><span><b class="lat">' + pct(tok, ta) + '%</b>إجابات صحيحة</span><span><b class="lat">' + prog.hist.length + '</b>امتحاناً تجريبياً' + (best ? ' · أفضل <span class="lat">' + best + '%</span>' : '') + '</span>' + sets + '</div>' +
     '<h2 class="h2">تطور نتائج الامتحانات التجريبية</h2><div class="card chartbox">' + (pts.length ? lineChart(pts) : '<div class="empty"><b>لا توجد نتائج بعد</b><p>أجرِ أول امتحان تجريبي ليظهر منحنى تطورك هنا.</p><p class="acts"><a class="btn pri" href="#/exam">ابدأ امتحاناً</a></p></div>') + '</div>' +
     '<h2 class="h2">دقتك حسب الشابيطر</h2><div class="card pbars">' + bars + '</div>' +
-    (weak.length ? '<h2 class="h2">أين تركّز الآن؟</h2><div class="weak">' + weak.slice(0, 3).map((x, j) => '<div class="wk card" style="--c:var(--c' + x.ch.id + ')"><span class="wn lat">' + (j + 1) + '</span><div><b>' + esc(x.ch.ar) + ' <small class="lat">CH ' + cn(x.ch) + '</small></b><p>دقتك <b class="lat">' + pct(x.s.qok, x.s.qa) + '%</b>' + (x.ch.share != null ? ' · وزنه في الامتحان <b class="lat">' + x.ch.share + '%</b>' : '') + '</p></div>' + (wrongKeys(x.ch.id).length ? '<a class="btn sm pri" href="#/review/wrong' + x.ch.id + '/1">راجع أخطاءه</a>' : '<a class="btn sm" href="#/c/' + x.ch.id + '">افتح الشابيطر</a>') + '</div>').join('') + '</div>' : '') +
+    (weak.length ? '<h2 class="h2">أين تركّز الآن؟</h2><div class="weak">' + weak.slice(0, 3).map((x, j) => '<div class="wk card" style="--c:var(--c' + x.ch.id + ')"><span class="wn lat">' + (j + 1) + '</span><div><b>' + esc(x.ch.ar) + ' <small class="lat">' + chT(x.ch) + '</small></b><p>دقتك <b class="lat">' + pct(x.s.qok, x.s.qa) + '%</b>' + (x.ch.share != null ? ' · وزنه في الامتحان <b class="lat">' + x.ch.share + '%</b>' : '') + '</p></div>' + (wrongKeys(x.ch.id).length ? '<a class="btn sm pri" href="#/review/wrong' + x.ch.id + '/1">راجع أخطاءه</a>' : '<a class="btn sm" href="#/c/' + x.ch.id + '">افتح الشابيطر</a>') + '</div>').join('') + '</div>' : '') +
     '</div>';
 }
 
@@ -1610,7 +1614,7 @@ function examHome() {
     '<div class="exset card" id="exset">' +
     '<h3>1 · عدد الأسئلة <small>متاح الآن: <b class="lat">' + pool + '</b></small></h3><div class="ropts five">' + [20, 40, 60, 80, 100].map((n) => radio('n', n, n + ' سؤالاً', 'حتى ' + fmtDur(EXAM_MAX[n] * 60), f.n === n, n > pool)).join('') + '</div>' +
     '<h3>2 · مصدر الأسئلة</h3><div class="ropts">' + radio('src', 'official', 'الامتحانات الرسمية', qWord(nOff) + (ySpan ? ' (' + ySpan + ')' : ''), f.src === 'official', !nOff) + radio('src', 'proposed', 'الكيسيام المقترح', qWord(nPro), f.src === 'proposed', !nPro) + radio('src', 'all', 'معاً', qWord(nOff + nPro), f.src === 'all') + '</div>' +
-    '<h3>3 · الشابيطرات</h3><div class="chks">' + M.chapters.map((c) => '<label class="chk" style="--c:var(--c' + c.id + ')"><input type="checkbox" name="ch" value="' + c.id + '"' + (f.chs.indexOf(c.id) >= 0 ? ' checked' : '') + '><span><b class="lat">CH ' + cn(c) + '</b> ' + esc(c.ar) + '</span></label>').join('') + '</div>' +
+    '<h3>3 · الشابيطرات</h3><div class="chks">' + M.chapters.map((c) => '<label class="chk" style="--c:var(--c' + c.id + ')"><input type="checkbox" name="ch" value="' + c.id + '"' + (f.chs.indexOf(c.id) >= 0 ? ' checked' : '') + '><span><b class="lat">' + chT(c) + '</b> ' + esc(c.ar) + '</span></label>').join('') + '</div>' +
     (M.chapters.some((c) => c.share != null) ? '<label class="tgl"><input type="checkbox" name="weighted"' + (f.weighted ? ' checked' : '') + '><span>وزّع الأسئلة حسب أهمية كل شابيطر في الامتحان الحقيقي</span></label>' : '') +
     '<h3>4 · الوقت</h3><div class="ropts">' + radio('tmode', 't', 'وقت للامتحان كله', 'تتنقل بحرية بين الأسئلة', f.tmode === 't') + radio('tmode', 'q', 'وقت لكل سؤال', 'ينتقل تلقائياً عند انتهاء الوقت', f.tmode === 'q') + '</div>' +
     (f.tmode === 't' ? '<div class="tsel"><label>الساعات <select name="h">' + hOpts.join('') + '</select></label><label>الدقائق <select name="m">' + mOpts.join('') + '</select></label><span class="small">الحد الأقصى لـ <b class="lat">' + f.n + '</b> سؤالاً: <b>' + fmtDur(maxMin * 60) + '</b></span></div>' + (over ? '<p class="err">الوقت أكبر من الحد الأقصى، سيُضبط على ' + fmtDur(maxMin * 60) + '.</p>' : zero ? '<p class="err">اختر وقتاً أكبر من صفر.</p>' : '')
@@ -1702,9 +1706,9 @@ function examResult(id) {
   const h = histById(id);
   if (!h) { go('#/exam'); return; }
   const p = pct(h.ok, h.n), mark = Math.round(20 * h.ok / h.n * 10) / 10;
-  const rows = M.chapters.filter((c) => h.by[c.id]).map((c) => { const b = h.by[c.id]; return '<div class="ov" style="--c:var(--c' + c.id + ')"><span><b class="lat">CH ' + cn(c) + '</b> ' + esc(c.ar) + '</span><span class="pbar"><i style="width:' + pct(b[0], b[1]) + '%"></i></span><b class="lat">' + b[0] + '/' + b[1] + '</b></div>'; }).join('');
+  const rows = M.chapters.filter((c) => h.by[c.id]).map((c) => { const b = h.by[c.id]; return '<div class="ov" style="--c:var(--c' + c.id + ')"><span><b class="lat">' + chT(c) + '</b> ' + esc(c.ar) + '</span><span class="pbar"><i style="width:' + pct(b[0], b[1]) + '%"></i></span><b class="lat">' + b[0] + '/' + b[1] + '</b></div>'; }).join('');
   const chips = h.keys.map((k, j) => { const s = h.ans[k] || '', good = s && ITEMS[k] && s === norm(ITEMS[k].q.ans); return '<a class="qc ' + (good ? 'ok' : s ? 'ko' : 'na') + '" href="#/exam/r/' + h.id + '/' + (j + 1) + '"><span class="lat">' + (j + 1) + '</span></a>'; }).join('');
-  const weak = M.chapters.filter((c) => h.by[c.id] && h.by[c.id][0] / h.by[c.id][1] < 0.5).map((c) => 'CH ' + cn(c));
+  const weak = M.chapters.filter((c) => h.by[c.id] && h.by[c.id][0] / h.by[c.id][1] < 0.5).map((c) => chT(c));
   VIEW.innerHTML = '<div class="wrap narrow">' + crumbs([['امتحان تجريبي', '#/exam'], ['النتيجة']]) +
     '<div class="exres card ' + (p >= 50 ? 'pass' : 'fail') + '"><div class="big"><b class="lat">' + mark + '</b><small>/ 20</small></div><div><p class="kick">' + (h.auto ? 'انتهى الوقت · سُلّم تلقائياً' : 'النتيجة') + '</p><h1><span class="lat">' + h.ok + ' / ' + h.n + '</span> إجابة صحيحة · <span class="lat">' + p + '%</span></h1>' +
     '<p>الوقت المستعمل <b class="lat">' + fmtT(h.used) + '</b> من <b class="lat">' + fmtT(h.dur) + '</b>' + (weak.length ? ' · ركّز على: <b class="lat">' + weak.join('، ') + '</b>' : '') + '</p>' +

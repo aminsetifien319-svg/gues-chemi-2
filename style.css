@@ -1796,3 +1796,8 @@ html[data-theme="dark"] .nonenote{background:#3a2b0e;color:#f1c66d;border-color:
 /* real sub/superscripts in lesson text and QCM (Mg²⁺, H₂O, V_blank): keep line spacing even */
 .lesson sub,.lesson sup,.bq sub,.bq sup,.qtxt sub,.qtxt sup{font-size:.72em;line-height:0}
 .lesson table.pt .cl{display:block}
+
+.hpsel{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0 18px}
+.hpsel button{display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;padding:18px 10px;border-radius:16px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.hpsel button b{font-size:17px}.hpsel button small{color:var(--mut)}
+.hpsel button.on{border-color:var(--cyan2,#14b8c4);box-shadow:0 0 0 3px rgba(20,184,196,.18)}

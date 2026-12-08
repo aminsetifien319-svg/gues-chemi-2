@@ -3,13 +3,13 @@ import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
   YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport
-} from './firebase.js?v=140';
-import { mountPdf } from './pdfv.js?v=140';
-import { fmt, typeset } from './rich.js?v=140';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=140';
-import './adhkar.js?v=140';
-import './pomodoro.js?v=140';
-import './quranremind.js?v=140';
+} from './firebase.js?v=141';
+import { mountPdf } from './pdfv.js?v=141';
+import { fmt, typeset } from './rich.js?v=141';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=141';
+import './adhkar.js?v=141';
+import './pomodoro.js?v=141';
+import './quranremind.js?v=141';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -228,7 +228,7 @@ window.addEventListener('appinstalled', () => { installEvt = null; renderUser();
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); }); }
 
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 140;
+const APP_V = 141;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -802,6 +802,9 @@ const crumbs = (items) => '<nav class="crumb"><a href="#/">الرئيسية</a>'
 /* =================================================================
    الصفحة الرئيسية
    ================================================================= */
+let HPART = {}; try { HPART = JSON.parse(localStorage.getItem('gueschemi.hp') || '{}') || {}; } catch (e0) { HPART = {}; }
+const isTpOv = (o) => /\bTP\b/.test((o.en || '') + ' ' + (o.ar || ''));
+const hpBoxes = (nC, nT) => '<div class="hpsel"><button type="button" data-hp="cours" class="' + (HPART[CURS] === 'cours' ? 'on' : '') + '"><b>📖 الدروس</b><small class="lat">Cours · ' + nC + '</small></button><button type="button" data-hp="tp" class="' + (HPART[CURS] === 'tp' ? 'on' : '') + '"><b>🧪 الأعمال التطبيقية</b><small class="lat">TP · ' + nT + '</small></button></div>';
 function home() {
   let tp = 0, tr = 0, tq = 0, ta = 0, tok = 0;
   const card = (ch) => {
@@ -814,7 +817,8 @@ function home() {
       '<span class="pbar"><i style="width:' + pct(s.read, s.pages) + '%"></i></span><span class="pl">الدروس <b class="lat">' + s.read + '/' + s.pages + '</b> · الكيسيام <b class="lat">' + s.qa + '/' + s.qn + '</b>' + (s.qa ? ' · صحيح <b class="lat">' + pct(s.qok, s.qa) + '%</b>' : '') + '</span></span></a>';
   };
   const cours = M.chapters.filter((c) => c.part !== 'tp'), tps = M.chapters.filter((c) => c.part === 'tp');
-  const cards = cours.map(card).join(''), tpCards = tps.map(card).join('');
+  const hp = tps.length ? HPART[CURS] : 'cours';
+  const cards = hp === 'cours' ? cours.map(card).join('') : '', tpCards = hp === 'tp' ? tps.map(card).join('') : '';
   const nOff = Object.keys(ITEMS).filter((k) => inS(k) && ITEMS[k].set.key === 'official' && !isOpen(k)).length, nPro = Object.keys(ITEMS).filter((k) => inS(k) && ITEMS[k].set.key !== 'official').length;
   const first = (me.name || '').split(' ')[0];
   const nw = wrongKeys().length, nf = favKeys().length + favPages().length, nd = dueKeys().length, lastEx = prog.hist[0];
@@ -826,10 +830,10 @@ function home() {
     '<div class="kpis"><span><b class="lat">' + nOff + '</b>كيسيام رسمي محلول</span><span><b class="lat">' + nPro + '</b>كيسيام مقترح</span><span><b class="lat">' + tp + '</b>صفحة دروس</span><span><b class="lat">' + M.chapters.length + '</b>شابيطرات</span></div>' +
     '<p class="acts">' + (prog.last ? '<a class="btn pri" href="' + esc(prog.last) + '">تابع من حيث توقفت ←</a>' : '<a class="btn pri" href="#/c/' + M.chapters[0].id + '">ابدأ بالشابيطر الأول ←</a>') + '<a class="btn ghost" href="#/exam">امتحان تجريبي</a></p>' +
     '</div></div>' +
-    '<div class="wrap"><div class="overall card"><div><b>تقدّمك العام</b>' + cloudBadge() + '</div>' +
+    '<div class="wrap">' + (hp ? '<div class="overall card"><div><b>تقدّمك العام' + (tps.length ? (hp === 'tp' ? ' · الأعمال التطبيقية' : ' · الدروس') : '') + '</b>' + cloudBadge() + '</div>' +
     '<div class="ov"><span>الدروس</span><span class="pbar"><i style="width:' + pct(tr, tp) + '%"></i></span><b class="lat">' + pct(tr, tp) + '%</b></div>' +
     '<div class="ov"><span>الكيسيام</span><span class="pbar"><i style="width:' + pct(ta, tq) + '%"></i></span><b class="lat">' + pct(ta, tq) + '%</b></div>' +
-    '<div class="ov"><span>الإجابات الصحيحة</span><span class="pbar ok"><i style="width:' + pct(tok, ta) + '%"></i></span><b class="lat">' + pct(tok, ta) + '%</b></div></div>' +
+    '<div class="ov"><span>الإجابات الصحيحة</span><span class="pbar ok"><i style="width:' + pct(tok, ta) + '%"></i></span><b class="lat">' + pct(tok, ta) + '%</b></div></div>' : '') +
     '<a class="minebn" href="#/mine"><b>📌 مراجعتي</b><small>كل ما ظلّلته وعلّمته ⭐ وغطّيته بشريط المراجعة وكتبته في الدروس، في مكان واحد</small><i>افتح ←</i></a>' +
     '<div class="tools five">' +
     '<a class="tool quran" href="#/quran"><i>☪</i><b>المصحف</b><small>بالتفسير وأحكام التجويد</small></a>' +
@@ -841,8 +845,8 @@ function home() {
     '</div>' +
     (M.overview && M.overview.length ? '<a class="ovban" href="#/stats">' + bgDiv(M.overview[0].img, 'ovimg') + '<span class="ovtx"><b>📊 ' + esc(M.overview[0].ar || 'إحصائيات الامتحان') + '</b><small>كم سؤالاً جاء من كل درس في كل سنة، ووزن كل درس في الامتحان</small><i>افتح ←</i></span></a>' : '') +
     (sumCh() ? '<a class="ovban sumban" href="#/summary">' + bgDiv(M.summary.pdf[0], 'ovimg') + '<span class="ovtx"><b>📘 الملخص الشامل</b><small>' + esc(M.summary.ar) + ' · <span class="lat">' + M.summary.pdf.length + '</span> صفحة · اكتب ملاحظاتك عليه</small><i>افتح ←</i></span></a>' : '') +
-    (tps.length ? '<h2 class="h2">الدروس <small class="lat">Cours</small></h2>' : '<h2 class="h2">الشابيطرات</h2>') + '<div class="cgrid">' + cards + '</div>' +
-    (tps.length ? '<h2 class="h2" id="tp">الأعمال التطبيقية <small class="lat">TP · Practical work</small></h2><div class="cgrid">' + tpCards + '</div>' : '') + '</div>';
+    (tps.length ? hpBoxes(cours.length, tps.length) + (hp ? '' : '<p class="hint" style="text-align:center;margin:8px 0 18px">اختر «الدروس» أو «الأعمال التطبيقية» لتظهر لك محتوياتها وإحصائياتها</p>') : '<h2 class="h2">الشابيطرات</h2>') +
+    (hp === 'tp' ? '<div class="cgrid" id="tp">' + tpCards + '</div>' : hp ? '<div class="cgrid">' + cards + '</div>' : '') + '</div>';
   hydrate();
 }
 
@@ -850,9 +854,11 @@ function home() {
    الإحصائيات
    ================================================================= */
 function stats() {
-  VIEW.innerHTML = '<div class="wrap narrow">' + crumbs([['الإحصائيات']]) +
+  const hasTp = M.chapters.some((c) => c.part === 'tp'), sp = hasTp ? (HPART[CURS] || 'cours') : 'cours';
+  const ovs = hasTp ? M.overview.filter((o) => isTpOv(o) === (sp === 'tp')) : M.overview;
+  VIEW.innerHTML = '<div class="wrap narrow">' + crumbs([['الإحصائيات']]) + (hasTp ? (HPART[CURS] ? '' : (HPART[CURS] = 'cours', '')) + hpBoxes(M.chapters.filter((c) => c.part !== 'tp').length, M.chapters.filter((c) => c.part === 'tp').length) : '') +
     '<header class="phead"><h1>الإحصائيات وخطة المراجعة</h1><p>تحليل أسئلة الامتحانات الرسمية' + (yrSpan(officialQs()) ? ' (' + yrSpan(officialQs()).replace(' → ', ' إلى ') + ')' : '') + ': أهمية كل شابيطر، المواضيع المتكررة، وكيف توزع وقت مراجعتك. اضغط على أي لوحة لتكبيرها.</p></header>' +
-    M.overview.map((p, i) => '<section class="ovp"><h2><span class="lat">' + (i + 1) + '</span>' + esc(p.ar) + '<small class="lat">' + esc(p.en) + '</small></h2>' + fig(p.img, 'zoomable', '16 / 9') + '</section>').join('') + '</div>';
+    ovs.map((p, i) => '<section class="ovp"><h2><span class="lat">' + (i + 1) + '</span>' + esc(p.ar) + '<small class="lat">' + esc(p.en) + '</small></h2>' + fig(p.img, 'zoomable', '16 / 9') + '</section>').join('') + '</div>';
   hydrate();
 }
 
@@ -1023,7 +1029,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=140').then((m) => m.mountAI({
+  import('./ai.js?v=141').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)
@@ -1837,6 +1843,8 @@ document.addEventListener('click', async (e) => {
   if (lg) { langMode = lg.dataset.lang; try { localStorage.setItem('gueschemi.lang', langMode); } catch (e2) {} $$('button[data-lang]').forEach((b) => b.classList.toggle('on', b.dataset.lang === langMode)); $$('.lesson').forEach((a) => a.setAttribute('data-lang', langMode)); return; }
   const gt = t.closest('[data-goto]');
   if (gt) { e.preventDefault(); const el = document.getElementById(gt.dataset.goto); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  const hb = t.closest('[data-hp]');
+  if (hb) { HPART[CURS] = hb.dataset.hp; try { localStorage.setItem('gueschemi.hp', JSON.stringify(HPART)); } catch (e2) {} const y = window.scrollY; router(); window.scrollTo(0, y); return; }
   const md = t.closest('[data-mode]');
   if (md) { viewMode = md.dataset.mode; try { localStorage.setItem('gueschemi.view', viewMode); } catch (e2) {} const y = window.scrollY; router(); window.scrollTo(0, y); return; }
   const f = t.closest('[data-fav]');

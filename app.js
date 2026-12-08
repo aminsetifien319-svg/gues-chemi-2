@@ -3,13 +3,13 @@ import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
   YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport
-} from './firebase.js?v=136';
-import { mountPdf } from './pdfv.js?v=136';
-import { fmt, typeset } from './rich.js?v=136';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=136';
-import './adhkar.js?v=136';
-import './pomodoro.js?v=136';
-import './quranremind.js?v=136';
+} from './firebase.js?v=140';
+import { mountPdf } from './pdfv.js?v=140';
+import { fmt, typeset } from './rich.js?v=140';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=140';
+import './adhkar.js?v=140';
+import './pomodoro.js?v=140';
+import './quranremind.js?v=140';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -228,7 +228,7 @@ window.addEventListener('appinstalled', () => { installEvt = null; renderUser();
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); }); }
 
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 136;
+const APP_V = 140;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -1023,7 +1023,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=136').then((m) => m.mountAI({
+  import('./ai.js?v=140').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)

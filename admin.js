@@ -2,8 +2,8 @@
 import {
   watchUser, signIn, signOutUser, isAdminUser, listRequests, listAllowed,
   approve, reject, removeAllowed, addAllowed, authAgeHours, uploadImage, uploadManifest, listProgress, loadManifest, listDevices, resetDevices, loadSubjects, saveSubjects, DEFAULT_SUBJECTS, configMissing, YEAR, YEAR_AR, listReports, setReportStatus, delReport, getImage
-} from './firebase.js?v=144';
-import { mountEditor } from './editor.js?v=144';
+} from './firebase.js?v=145';
+import { mountEditor } from './editor.js?v=145';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const box = $('#box');
@@ -165,11 +165,11 @@ async function refresh() {
       const tx = m.chapters.filter((c) => c.text);
       const fresh = tx.filter((c) => NEWTXT.test(c.textBase || c.text)).length;
       const ok = tx.length && fresh === tx.length;
-      return '<tr><td>' + esc(x.ar || x.key) + '</td><td class="lat">' + esc(m.build || '—') + '</td><td class="' + (ok ? 'okc' : 'koc') + '">' + (ok ? '✓ النص المصحّح' : '✗ نص قديم (' + fresh + '/' + tx.length + ')') + '</td></tr>';
+      return '<tr><td>' + esc(x.ar || x.key) + ' <small class="lat">(' + m.chapters.length + ')</small></td><td class="lat">' + esc(m.build || '—') + '</td><td class="' + (ok ? 'okc' : 'koc') + '">' + (ok ? '✓ النص المصحّح' : '✗ نص قديم (' + fresh + '/' + tx.length + ')') + '</td><td><button type="button" class="btn" data-restore="' + esc(x.doc) + '" title="استرجاع الفهرس كما كان قبل آخر رفع">↩ استرجاع</button></td></tr>';
     }).join('');
   } catch (e) {}
   box.innerHTML = yearBar() +
-    (status ? '<div class="card"><h2>حالة المحتوى على الخادم <small>Live content</small></h2><div class="tscroll"><table class="ptab"><thead><tr><th>المادة</th><th>نسخة المحتوى</th><th>النص المكتوب</th></tr></thead><tbody>' + status + '</tbody></table></div><p class="small">إن ظهر «✗ نص قديم» فالمادة لم تُرفع بالملفات الجديدة بعد.</p></div>' : '') +
+    (status ? '<div class="card"><h2>حالة المحتوى على الخادم <small>Live content</small></h2><div class="tscroll"><table class="ptab"><thead><tr><th>المادة (عدد الدروس)</th><th>نسخة المحتوى</th><th>النص المكتوب</th><th>قبل آخر رفع</th></tr></thead><tbody>' + status + '</tbody></table></div><p class="small">إن ظهر «✗ نص قديم» فالمادة لم تُرفع بالملفات الجديدة بعد. زر «↩ استرجاع» يعيد فهرس المادة كما كان قبل آخر رفع (إن حُفظت نسخة احتياطية).</p></div>' : '') +
     '<div class="card"><h2>طلبات الوصول · ' + YEAR_AR + ' <small>' + req.length + ' pending</small></h2>' +
     (req.length ? '<ul class="list" id="reqs">' + req.map((r) => li(r, 'req')).join('') + '</ul>' : '<p class="small">لا توجد طلبات الآن.</p>') + '</div>' +
     reportsCard(reps) +
@@ -245,6 +245,11 @@ async function upload(files) {
   const docId = sub ? 'manifest_' + sub.key : 'manifest';
   let cur = null; try { cur = await loadManifest(docId); } catch (e) {}
   if (cur) keepEdits(manifest, cur);
+  if (cur && cur.chapters && !manifest.addOnly) {   // حماية: رفع كامل سيحذف دروساً موجودة على الخادم ليست في الملف
+    const lost = cur.chapters.filter((oc) => !manifest.chapters.some((nc) => nc.id === oc.id));
+    if (lost.length && !window.confirm('تنبيه: هذا الرفع سيحذف من الموقع ' + lost.length + ' درس/دروس موجودة الآن:\n' + lost.map((c) => '• ' + (c.en || c.id)).join('\n') + '\n\nإن كان الملف درساً جديداً فقط فهو ملف قديم أو صفحة الإدارة قديمة (حدّث الصفحة). هل تريد المتابعة والحذف؟')) throw new Error('أُلغي الرفع: لم يُحذف شيء.');
+  }
+  if (cur && cur.chapters) { try { await uploadManifest(cur, docId + '_prev'); } catch (e) {} }   // نسخة احتياطية من الفهرس قبل الاستبدال (للاسترجاع)
   if (manifest.addOnly) {   // إضافة درس جديد فقط: الدروس الموجودة تبقى كما هي دون أي تغيير
     if (!cur || !cur.chapters) throw new Error('هذه المادة غير موجودة على الخادم بعد، فلا يمكن إضافة درس إليها.');
     manifest.chapters.forEach((nc) => { const oc = cur.chapters.find((x) => x.id === nc.id); if (oc && oc.en !== nc.en) throw new Error('رقم الدرس ' + nc.id + ' مستعمل لدرس آخر (' + oc.en + ')، لم يُرفع شيء.'); });
@@ -342,6 +347,17 @@ document.addEventListener('click', async (e) => {
     if (!EMAIL.test(v)) { note = 'البريد غير صحيح.'; await refresh(); return; }
     try { await addAllowed(v); note = '✓ أُضيف ' + v; } catch (err) { note = err.message || String(err); }
     await refresh(); return;
+  }
+  if (t.dataset && t.dataset.restore) {
+    const id = t.dataset.restore; let prev = null, cur = null;
+    try { prev = await loadManifest(id + '_prev'); cur = await loadManifest(id); } catch (e) {}
+    if (!prev || !prev.chapters) { note = 'لا توجد نسخة احتياطية لهذه المادة (تُحفظ ابتداءً من هذه النسخة من صفحة الإدارة).'; await refresh(); return; }
+    // نجمع: كل دروس النسخة السابقة + أي درس جديد في الحالية ليس فيها
+    const chs = prev.chapters.slice();
+    ((cur && cur.chapters) || []).forEach((c) => { const i = chs.findIndex((x) => x.id === c.id); if (i >= 0) chs[i] = c; else chs.push(c); });
+    if (!window.confirm('سيصبح في المادة ' + chs.length + ' دروس:\n' + chs.map((c) => '• ' + (c.en || c.id)).join('\n') + '\n\nمتابعة؟')) return;
+    try { const m = Object.assign({}, prev, cur || {}, { chapters: chs }); if (cur && cur.chapters) await uploadManifest(cur, id + '_prev'); await uploadManifest(m, id); note = '✓ استُرجعت الدروس: ' + chs.length + ' دروس الآن.'; } catch (err) { note = err.message || String(err); }
+    TOT = null; MSALL = null; await refresh(); return;
   }
   if (t.id === 'upload') {
     if (busy) return;

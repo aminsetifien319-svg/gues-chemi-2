@@ -245,11 +245,19 @@ async function upload(files) {
   const docId = sub ? 'manifest_' + sub.key : 'manifest';
   let cur = null; try { cur = await loadManifest(docId); } catch (e) {}
   if (cur) keepEdits(manifest, cur);
+  if (manifest.addOnly) {   // إضافة درس جديد فقط: الدروس الموجودة تبقى كما هي دون أي تغيير
+    if (!cur || !cur.chapters) throw new Error('هذه المادة غير موجودة على الخادم بعد، فلا يمكن إضافة درس إليها.');
+    manifest.chapters.forEach((nc) => { const oc = cur.chapters.find((x) => x.id === nc.id); if (oc && oc.en !== nc.en) throw new Error('رقم الدرس ' + nc.id + ' مستعمل لدرس آخر (' + oc.en + ')، لم يُرفع شيء.'); });
+    const chs_ = cur.chapters.slice();
+    manifest.chapters.forEach((nc) => { const i_ = chs_.findIndex((x) => x.id === nc.id); if (i_ >= 0) chs_[i_] = nc; else chs_.push(nc); });
+    const merged = Object.assign({}, cur, { build: manifest.build, chapters: chs_ });
+    await uploadManifest(merged, docId);
+  } else
   await uploadManifest(manifest, docId);
   let verified = false;
   try { const back = await loadManifest(docId); verified = !!back && back.build === manifest.build && manifest.chapters.every((c) => { const b = back.chapters.find((x) => x.id === c.id); return b && (b.textBase || b.text) === (c.textBase || c.text); }); } catch (e) {}
   if (!verified) throw new Error('حُفظ الفهرس لكن التحقق من الخادم فشل. أعد الضغط على «رفع المحتوى».');
-  if (sub) {   // سجل المواد: الكيمياء العامة + هذه المادة
+  if (sub && !manifest.addOnly) {   // سجل المواد: الكيمياء العامة + هذه المادة
     let L = []; try { L = await loadSubjects(); } catch (e) { L = DEFAULT_SUBJECTS.slice(); }
     if (YEAR === 1 && !L.some((x) => x.key === 'gen')) L.unshift(DEFAULT_SUBJECTS[0]);
     const e = { key: sub.key, doc: docId, en: sub.en || sub.key, ar: sub.ar || sub.key };

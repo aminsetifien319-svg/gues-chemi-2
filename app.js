@@ -2,14 +2,14 @@
 import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
-  YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport
-} from './firebase.js?v=147';
-import { mountPdf } from './pdfv.js?v=147';
-import { fmt, typeset } from './rich.js?v=147';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=147';
-import './adhkar.js?v=147';
-import './pomodoro.js?v=147';
-import './quranremind.js?v=147';
+  YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport, fsRecover
+} from './firebase.js?v=148';
+import { mountPdf } from './pdfv.js?v=148';
+import { fmt, typeset } from './rich.js?v=148';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=148';
+import './adhkar.js?v=148';
+import './pomodoro.js?v=148';
+import './quranremind.js?v=148';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -203,6 +203,8 @@ function gDevices(d) {
     acts('<button type="button" class="btn pri" data-act="recheck">تحقّق من جديد</button><button type="button" class="btn" data-act="logout">خروج</button>'));
 }
 function gError(msg, extra) {
+  if (/INTERNAL ASSERTION FAILED|Unexpected state/i.test(String(msg)) && !(extra === 'nofix')) { gate('<h1>لحظة…</h1><p>نصلح ذاكرة الموقع على هذا الجهاز ثم يُعاد التحميل تلقائياً.</p>'); fsRecover().then((ok) => { if (ok === false) gError('تعذّر إصلاح ذاكرة المتصفح تلقائياً. امسح بيانات الموقع من إعدادات المتصفح (🔒 بجانب العنوان ← بيانات الموقع ← حذف) ثم ادخل من جديد.', 'nofix'); }); return; }
+  if (extra === 'nofix') extra = '';
   gate('<h1>تعذّر الدخول</h1><p class="err" role="alert">' + esc(msg) + '</p>' + (extra || '') +
     acts('<button type="button" class="btn pri" data-act="recheck">حاول مرة أخرى</button><button type="button" class="btn" data-act="logout">خروج</button>'));
 }
@@ -228,7 +230,7 @@ window.addEventListener('appinstalled', () => { installEvt = null; renderUser();
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); }); }
 
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 147;
+const APP_V = 148;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -1029,7 +1031,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=147').then((m) => m.mountAI({
+  import('./ai.js?v=148').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)

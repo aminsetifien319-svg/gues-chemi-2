@@ -7,7 +7,7 @@ import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, CACHE_SIZE_UNLIMITED,
   doc, getDoc, getDocFromCache, getDocFromServer, onSnapshot, getDocs, setDoc, deleteDoc, collection, serverTimestamp, writeBatch, query, orderBy, limit
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import * as CFG from './firebase-config.js?v=147';
+import * as CFG from './firebase-config.js?v=148';
 const firebaseConfig = CFG.firebaseConfig;
 
 export const configMissing = !firebaseConfig.apiKey || String(firebaseConfig.apiKey).indexOf('PASTE') === 0;
@@ -23,12 +23,45 @@ if (!configMissing) {
   }
   auth = getAuth(app);
   // نخزّن الصور في ذاكرة المتصفح بعد أول تحميل حتى لا تُحمَّل كل مرة (أسرع وأوفر).
+  // جهاز تعطّلت عليه ذاكرة Firestore المحلية مرتين: نعمل بذاكرة مؤقتة (دون تخزين على الجهاز)
+  let memOnly = false;
+  try { memOnly = localStorage.getItem('gc_fsmem') === '2'; } catch (e) {}
   try {
+    if (memOnly) throw new Error('mem');
     // اكتشاف تلقائي للاتصال البديل (long polling) للمتصفحات والشبكات التي تحجب الاتصال المستمر (مثل متصفحات الفلترة).
     db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager(), cacheSizeBytes: CACHE_SIZE_UNLIMITED }), experimentalAutoDetectLongPolling: true });
   } catch (e) {
     db = initializeFirestore(app, { localCache: memoryLocalCache(), experimentalAutoDetectLongPolling: true });
   }
+}
+
+/* ---------- إصلاح ذاتي: «FIRESTORE INTERNAL ASSERTION FAILED: Unexpected state» ----------
+   يحدث حين تفسد ذاكرة Firestore المحلية في المتصفح (IndexedDB). التقدم والملاحظات محفوظة على الخادم،
+   فنمسح هذه الذاكرة المحلية وحدها ونعيد التحميل؛ وإن تكرر العطل على نفس الجهاز نعمل دون ذاكرة محلية. */
+export function isFsCorrupt(err) {
+  const m = String((err && (err.message || err.reason && err.reason.message)) || err || '');
+  return /INTERNAL ASSERTION FAILED|Unexpected state|IndexedDB|primary lease/i.test(m);
+}
+let _fixing = false;
+export async function fsRecover() {
+  if (_fixing) return; _fixing = true;
+  let n = 0;
+  try { n = +(localStorage.getItem('gc_fsmem') || 0); } catch (e) {}
+  if (n >= 2) { _fixing = false; return false; }   // جرّبنا الحلّين: لا نعيد التحميل بلا نهاية
+  try { localStorage.setItem('gc_fsmem', String(n + 1)); } catch (e) {}
+  try {
+    const dbs = (indexedDB.databases ? await indexedDB.databases() : []) || [];
+    await Promise.all(dbs.filter((x) => x && x.name && /^firestore\//.test(x.name)).map((x) => new Promise((ok) => {
+      const r = indexedDB.deleteDatabase(x.name); r.onsuccess = r.onerror = r.onblocked = () => ok();
+    })));
+  } catch (e) {}
+  location.reload();
+  return true;
+}
+if (typeof window !== 'undefined') {
+  const h = (e) => { if (isFsCorrupt(e && (e.reason || e.error || e.message))) fsRecover(); };
+  window.addEventListener('unhandledrejection', h);
+  window.addEventListener('error', h);
 }
 
 // دون إنترنت: نقرأ من ذاكرة الجهاز مباشرة بدل انتظار الخادم

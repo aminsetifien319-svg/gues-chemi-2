@@ -2,8 +2,8 @@
 import {
   watchUser, signIn, signOutUser, isAdminUser, listRequests, listAllowed,
   approve, reject, removeAllowed, addAllowed, authAgeHours, uploadImage, uploadManifest, listProgress, loadManifest, listDevices, resetDevices, loadSubjects, saveSubjects, DEFAULT_SUBJECTS, configMissing, YEAR, YEAR_AR, listReports, setReportStatus, delReport, getImage
-} from './firebase.js?v=145';
-import { mountEditor } from './editor.js?v=145';
+} from './firebase.js?v=147';
+import { mountEditor } from './editor.js?v=147';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const box = $('#box');
@@ -255,6 +255,10 @@ async function upload(files) {
     manifest.chapters.forEach((nc) => { const oc = cur.chapters.find((x) => x.id === nc.id); if (oc && oc.en !== nc.en) throw new Error('رقم الدرس ' + nc.id + ' مستعمل لدرس آخر (' + oc.en + ')، لم يُرفع شيء.'); });
     const chs_ = cur.chapters.slice();
     manifest.chapters.forEach((nc) => { const i_ = chs_.findIndex((x) => x.id === nc.id); if (i_ >= 0) chs_[i_] = nc; else chs_.push(nc); });
+    (manifest.patch || []).forEach((p) => {   // تحديث نسب الامتحان للدروس الموجودة فقط (لا يمس محتواها)
+      const c = chs_.find((x) => x.id === p.id);
+      if (c && (!p.en || c.en === p.en)) ['share', 'rank', 'app'].forEach((k) => { if (p[k] !== undefined) c[k] = p[k]; });
+    });
     const merged = Object.assign({}, cur, { build: manifest.build, chapters: chs_ });
     await uploadManifest(merged, docId);
   } else

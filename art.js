@@ -50,6 +50,7 @@ export const THEMES = {
   anc: { a: '#3b5bdb', b: '#1c2f8a', c: '#0b1233', name: 'الكيمياء التحليلية' },
   ino: { a: '#8b95a5', b: '#475060', c: '#1c2029', name: 'الكيمياء المعدنية' },
   hist: { a: '#c8903a', b: '#6b4414', c: '#2a1a07', name: 'تاريخ الصيدلة' },
+  bch: { a: '#a8324f', b: '#5c1428', c: '#22070f', name: 'الكيمياء الحيوية' },
 };
 export const theme = (k) => THEMES[k] || THEMES.gen;
 
@@ -66,6 +67,7 @@ const ICONS = {
   anc: '<path d="M12 4h8M13 4v8l-6 12a3 3 0 0 0 3 4h12a3 3 0 0 0 3-4l-6-12V4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9.5 20h13l2.2 4.4a1.5 1.5 0 0 1-1.3 2.1H8.6a1.5 1.5 0 0 1-1.3-2.1z" fill="currentColor"/>',
   bot: '<path d="M16 29V13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M16 13c0-5 4-9 10-9 0 6-4 10-10 9zM16 18c0-4-3-7-9-7 0 5 4 8 9 7z" fill="currentColor"/>',
   ana: '<circle cx="16" cy="6" r="3.4" fill="currentColor"/><path d="M16 10v10M9 14l7-2 7 2M16 20l-5 9M16 20l5 9" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".55"/>',
+  bch: '<path d="M9 11l7-4 9 4v9l-7 4-9-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="23" cy="9.5" r="2.4" fill="currentColor"/><path d="M9 11L5 8M18 24v5M25 20l3 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="15.5" r="2.2" fill="#d4a640"/>',
 };
 export function subjIcon(k, cls) { return '<svg class="' + (cls || 'sico') + '" viewBox="0 0 32 32" aria-hidden="true">' + (ICONS[k] || ICONS.gen) + '</svg>'; }
 
@@ -82,6 +84,7 @@ const MOTIF = {
   anc: '<g fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round"><path d="M30 30h24M34 30v30l-16 34a8 8 0 0 0 7 11h34a8 8 0 0 0 7-11L50 60V30"/><path d="M24 84h36"/><circle cx="110" cy="46" r="14"/><path d="M103 46h14M110 39v14"/><path d="M96 96h28M100 96v-16h20v16"/></g>',
   bot: '<g fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round"><path d="M40 120V60"/><path d="M40 60c0-18 14-30 34-30 0 20-14 32-34 30zM40 84c0-14-11-24-28-24 0 16 12 26 28 24z"/><circle cx="100" cy="40" r="10"/><circle cx="100" cy="40" r="3" fill="#fff"/><path d="M100 50v40M92 70h16"/></g>',
   ana: '<g fill="none" stroke="#fff" stroke-width="1.3" stroke-linecap="round"><path d="M22 30c-6-6 2-14 8-8l30 30c6-6 14 2 8 8s-2 6-8 8-14-2-8-8L22 30c-6 6-14-2-8-8s2-6 8-8z" transform="translate(-4 -4) scale(.85)"/><path d="M100 70c-9 0-14 9-9 17 4 6 9 8 9 8s5-2 9-8c5-8 0-17-9-17z"/><path d="M100 72v10"/></g>',
+  bch: '<g fill="none" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"><path d="M20 40l16-9 20 9v20l-16 9-20-9z"/><circle cx="52" cy="36" r="4"/><path d="M20 40l-8-6M40 69v10M56 60l8 5"/><path d="M88 96l12-7 14 7v14l-12 7-14-7z"/><path d="M114 103h14M100 117v10"/><path d="M74 20h20l6 10h-32z"/></g>',
 };
 export function subjMotif(k) {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140" viewBox="0 0 140 140" opacity=".09">' + (MOTIF[k] || MOTIF.gen) + '</svg>';

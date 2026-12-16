@@ -1,5 +1,5 @@
 // قارئ الدرس PDF داخل الموقع مع أدوات الكتابة (على طريقة Samsung Notes).
-// الصفحات صور محمية بعلامة البريد؛ لا تحميل ولا مشاركة ولا طباعة.
+// الصفحات صور محمية بعلامة البريد؛ لا تحميل ولا مشاركة. الطباعة (v149) فقط من زر 🖨 مع علامة خفيفة ببريد الطالب.
 // ملاحظات الطالب تُحفظ تلقائياً في حسابه (Firestore: notes/<email>/ch/<chapter>).
 
 const PEN_COLS = ['#e53935', '#fb8c00', '#fdd835', '#26c6b0', '#42a5f5', '#1e40af', '#8e44ad', '#111827', '#ffffff'];
@@ -52,6 +52,7 @@ export function mountPdf(root, o) {
     '<button type="button" class="pvnew" data-pv="new" title="إضافة صفحة فارغة خاصة بك بعد الصفحة الحالية لتكتب فيها ملاحظاتك"><span class="pl">＋</span><span class="tx">صفحة ملاحظات</span></button>' +
     '<select class="pvsel" data-pv="zoom" aria-label="التكبير">' + ZOOMS.map((z) => '<option value="' + z[0] + '"' + (z[0] === st.zoom ? ' selected' : '') + '>' + z[1] + '</option>').join('') + '</select>' +
     '<button type="button" class="pvfs pveye" data-pv="hide" aria-label="إخفاء ملاحظاتي" title="إخفاء/إظهار ملاحظاتي لرؤية الدرس نظيفاً">👁</button>' +
+    '<button type="button" class="pvfs pvprint" data-pv="print" aria-label="طباعة" title="طباعة الدرس (طباعة فقط، دون تحميل)"><svg viewBox="0 0 24 24"><path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14h10v6.5H7z"/></svg></button>' +
     '<button type="button" class="pvfs" data-pv="full" aria-label="ملء الشاشة" title="ملء الشاشة (Plein écran)"><svg viewBox="0 0 24 24"><path class="in" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="out" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button></div>' +
     '<div class="pvscroll"><div class="pvdoc" style="--pz:' + st.zoom + '"></div></div>' +
     '<div class="pvpop" hidden></div>' +
@@ -1826,7 +1827,9 @@ export function mountPdf(root, o) {
     'تأكيد؟': 'Confirm?', 'اضغط للتأكيد': 'Tap to confirm', 'أُزيلت العلامة': 'Bookmark removed', '⭐ عُلّمت الصفحة': '⭐ Page bookmarked', 'الخروج من ملء الشاشة': 'Exit full screen', 'ملء الشاشة': 'Full screen', 'ملاحظاتك مخفية مؤقتاً (اضغط 🙈 لإظهارها)': 'Your notes are hidden (tap 🙈 to show them)', 'ملاحظاتك ظاهرة': 'Your notes are visible',
     'الصفحة': 'Page', 'التكبير': 'Zoom', 'إخفاء ملاحظاتي': 'Hide my notes', 'إخفاء/إظهار ملاحظاتي لرؤية الدرس نظيفاً': 'Hide/show my notes to see the lesson clean', 'ملء الشاشة (Plein écran)': 'Full screen', 'أدوات الكتابة': 'Writing tools', 'تراجع': 'Undo', 'إعادة': 'Redo', 'إغلاق': 'Close',
     'إضافة صفحة فارغة خاصة بك بعد الصفحة الحالية لتكتب فيها ملاحظاتك': 'Add a blank page of your own after the current page for your notes', 'إعدادات صفحة الملاحظات (اللون، النوع، الحذف)': 'Note page settings (colour, type, delete)', 'لون آخر': 'Other colour',
-    'لغة المحرر': 'Editor language', 'العربية': 'العربية', 'الاسم': 'Name'
+    'لغة المحرر': 'Editor language', 'العربية': 'العربية', 'الاسم': 'Name',
+    'طباعة': 'Print', 'طباعة الدرس (طباعة فقط، دون تحميل)': 'Print the lesson (print only, no download)', '🖨 طباعة الدرس': '🖨 Print the lesson', 'الصفحة الحالية': 'Current page', 'كل الدرس': 'Whole lesson', 'من … إلى': 'From … to', 'من الصفحة': 'From page', 'إلى الصفحة': 'To page', '🖨 تجهيز الطباعة': '🖨 Prepare printing', '🖨 اطبع الآن': '🖨 Print now',
+    'طباعة فقط، دون تحميل الملف. تُطبع صفحات الدرس دون ملاحظاتك، وتظهر عليها علامة خفيفة ببريدك.': 'Print only, no file download. Lesson pages print without your notes, with a faint mark of your email.', 'تعذّر تجهيز الطباعة. تحقق من الاتصال ثم أعد المحاولة.': 'Could not prepare printing. Check your connection and try again.', 'اختر الطابعة في النافذة التي تظهر. الأفضل: اتجاه الورقة «أفقي» (Paysage).': 'Choose the printer in the window that opens. Landscape orientation works best.', 'تعذّر فتح نافذة الطباعة في هذا المتصفح.': 'Could not open the print window in this browser.', 'جاهز:': 'Ready:', 'صفحات': 'pages', 'جارٍ تجهيز الصفحات': 'Preparing pages'
   };
   const EN_RX = [[/^صفحة (\d+)$/, 'Page $1'], [/^بعد الصفحة (\d+)$/, 'After page $1'], [/^🗑 سلة المحذوفات \((\d+)\)$/, '🗑 Bin ($1)'], [/^⭐ المعلَّمة فقط \((\d+)\)$/, '⭐ Bookmarked only ($1)'], [/^لا توجد نتيجة لـ «(.*)»$/, 'No result for “$1”'], [/^(.*) · صفحة ملاحظات$/, '$1 · Note page']];
   const AR_RE = /[؀-ۿ]/;
@@ -2021,8 +2024,109 @@ export function mountPdf(root, o) {
   FSB.addEventListener('click', toggleFull);
   $('[data-pv="hide"]').addEventListener('click', (e) => { const on = PV.classList.toggle('hidenotes'); e.currentTarget.classList.toggle('on', on); e.currentTarget.textContent = on ? '🙈' : '👁'; toast(on ? 'ملاحظاتك مخفية مؤقتاً (اضغط 🙈 لإظهارها)' : 'ملاحظاتك ظاهرة'); });
   document.addEventListener('fullscreenchange', onFsChange); document.addEventListener('webkitfullscreenchange', onFsChange);
+  /* ---------- v149: طباعة صفحات الدرس (طباعة فقط، دون تحميل الملف) مع علامة خفيفة ببريد الطالب ---------- */
+  const PRB = $('[data-pv="print"]');
+  let PRJ = null;   // { urls: [], box, done }
+  function lessonIdx() { const p = pages[cur]; if (!p) return 0; if (p.li != null) return p.li; return Math.max(0, Math.min(N - 1, p.after == null ? 0 : p.after)); }
+  function printPop() {
+    if (!POP.hidden && POP.dataset.for === 'print') { closePop(); return; }
+    hideHint(); setTool('');
+    const c = lessonIdx() + 1;
+    POP.innerHTML = '<div class="pvph"><b>🖨 طباعة الدرس</b><button type="button" class="pvx0" data-pop="close" aria-label="إغلاق">' + I.x + '</button></div>' +
+      '<div class="pvseg"><button type="button" data-prm="cur" class="on"><span>الصفحة الحالية</span> <span class="lat">(' + c + ')</span></button><button type="button" data-prm="all"><span>كل الدرس</span> <span class="lat">(' + N + ')</span></button><button type="button" data-prm="rng">من … إلى</button></div>' +
+      '<div class="pvprr" hidden><label><span>من الصفحة</span> <input type="number" inputmode="numeric" min="1" max="' + N + '" value="' + c + '" data-prf></label><label><span>إلى الصفحة</span> <input type="number" inputmode="numeric" min="1" max="' + N + '" value="' + N + '" data-prt></label></div>' +
+      '<button type="button" class="pvprgo" data-prgo>🖨 تجهيز الطباعة</button>' +
+      '<p class="pvhint">طباعة فقط، دون تحميل الملف. تُطبع صفحات الدرس دون ملاحظاتك، وتظهر عليها علامة خفيفة ببريدك.</p>';
+    POP.dataset.for = 'print'; POP.hidden = false;
+  }
+  POP.addEventListener('click', (e) => {
+    if (POP.dataset.for !== 'print') return;
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.prm) { POP.querySelectorAll('[data-prm]').forEach((x) => x.classList.toggle('on', x === b)); POP.querySelector('.pvprr').hidden = b.dataset.prm !== 'rng'; return; }
+    if (b.hasAttribute('data-prgo')) {
+      const m = (POP.querySelector('[data-prm].on') || { dataset: {} }).dataset.prm;
+      const cl = (v) => Math.max(1, Math.min(N, Math.round(+v) || 1));
+      let a = lessonIdx(), z = a;
+      if (m === 'all') { a = 0; z = N - 1; }
+      else if (m === 'rng') { a = cl(POP.querySelector('[data-prf]').value) - 1; z = cl(POP.querySelector('[data-prt]').value) - 1; if (a > z) { const t = a; a = z; z = t; } }
+      prepPrint(a, z);
+      return;
+    }
+    if (b.hasAttribute('data-prnow')) { printNow(); return; }
+    if (b.hasAttribute('data-prx')) { endPrint(); closePop(); }
+  });
+  function prMsg(h) { if (POP.dataset.for !== 'print') return; const m = POP.querySelector('.pvprst'); if (m) m.innerHTML = h; }
+  function loadImg(src) { return new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ko(new Error('img')); im.src = src; }); }
+  // نرسم العلامة على الصورة نفسها (لا تُفصل عنها عند الطباعة): بريد الطالب مائل ومتكرر، رمادي فاتح جداً
+  function wmDraw(c, W, H) {
+    const t = String(o.uid || ''); if (!t) return;
+    const fs = Math.max(12, Math.round(W * 0.016));
+    c.save(); c.font = fs + 'px Arial, sans-serif'; c.fillStyle = 'rgba(90,100,115,0.08)'; c.textBaseline = 'middle';
+    const tw = c.measureText(t).width, gx = tw + W * 0.22, gy = W * 0.16, D = Math.hypot(W, H);
+    c.translate(W / 2, H / 2); c.rotate(-20 * Math.PI / 180);
+    let row = 0;
+    for (let y = -D / 2; y < D / 2; y += gy, row++) for (let x = -D / 2 - (row % 2) * gx / 2; x < D / 2; x += gx) c.fillText(t, x, y);
+    c.restore();
+  }
+  async function stamp(src) {
+    const im = await loadImg(src);
+    const k = Math.min(1, 2400 / (im.naturalWidth || 2400)), W = Math.round((im.naturalWidth || 1920) * k), H = Math.round((im.naturalHeight || 1080) * k);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.drawImage(im, 0, 0, W, H); wmDraw(c, W, H);
+    const blob = await new Promise((ok, ko) => { try { cv.toBlob((b) => b ? ok(b) : ko(new Error('blob')), 'image/jpeg', 0.9); } catch (e) { ko(e); } });
+    cv.width = cv.height = 0;
+    return URL.createObjectURL(blob);
+  }
+  async function prepPrint(a, z) {
+    endPrint();
+    const n = z - a + 1, job = { urls: [], box: null };
+    PRJ = job;
+    POP.innerHTML = '<div class="pvph"><b>🖨 طباعة الدرس</b><button type="button" class="pvx0" data-prx aria-label="إلغاء">' + I.x + '</button></div><p class="pvnp pvprst">جارٍ تجهيز الصفحات <span class="lat">0 / ' + n + '</span>…</p>';
+    POP.dataset.for = 'print'; POP.hidden = false;
+    try {
+      for (let i = a; i <= z; i++) {
+        const src = await o.getImage(ids[i]);
+        if (dead || PRJ !== job) return;
+        job.urls.push(await stamp(src));
+        if (PRJ !== job || POP.dataset.for !== 'print') { if (PRJ === job) endPrint(); else job.urls.forEach((u) => URL.revokeObjectURL(u)); return; }
+        prMsg('جارٍ تجهيز الصفحات <span class="lat">' + (i - a + 1) + ' / ' + n + '</span>…');
+      }
+    } catch (e) {
+      if (PRJ === job) { endPrint(); prMsg('تعذّر تجهيز الطباعة. تحقق من الاتصال ثم أعد المحاولة.'); }
+      return;
+    }
+    if (dead || PRJ !== job) return;
+    if (POP.dataset.for !== 'print') { endPrint(); return; }
+    const box = document.createElement('div'); box.id = 'gcprint'; box.setAttribute('aria-hidden', 'true');
+    box.innerHTML = job.urls.map((u) => '<div class="gcpp"><img alt="" src="' + u + '"></div>').join('');
+    document.body.appendChild(box); job.box = box;
+    await Promise.all([].map.call(box.querySelectorAll('img'), (im) => (im.decode ? im.decode() : Promise.resolve()).catch(() => {})));
+    if (dead || PRJ !== job) return;
+    if (POP.dataset.for !== 'print') { endPrint(); return; }
+    POP.innerHTML = '<div class="pvph"><b>🖨 طباعة الدرس</b><button type="button" class="pvx0" data-prx aria-label="إغلاق">' + I.x + '</button></div>' +
+      '<p class="pvnp">جاهز: <span class="lat">' + n + '</span> ' + (n === 1 ? 'صفحة' : 'صفحات') + ' <span class="lat">(' + (a + 1) + (n > 1 ? '–' + (z + 1) : '') + ')</span>.</p>' +
+      '<button type="button" class="pvprgo" data-prnow>🖨 اطبع الآن</button>' +
+      '<p class="pvhint">اختر الطابعة في النافذة التي تظهر. الأفضل: اتجاه الورقة «أفقي» (Paysage).</p>';
+  }
+  // نبقي الصفحات المجهّزة حتى يغلق الطالب النافذة (بعض الهواتف ترسم الطباعة بعد رجوع window.print)
+  function printNow() {
+    if (!PRJ || !PRJ.box) return;
+    document.body.classList.add('gcprinting');
+    const go = () => { try { window.print(); } catch (e) { toast('تعذّر فتح نافذة الطباعة في هذا المتصفح.'); } };
+    if (fsEl()) { try { const r = (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (r && r.then) { r.then(() => setTimeout(go, 200), go); return; } } catch (e) {} }   // الخروج من ملء الشاشة أولاً حتى تُطبع الصفحات
+    go();
+  }
+  function endPrint() {
+    const j = PRJ; PRJ = null;
+    document.body.classList.remove('gcprinting');
+    if (!j) return;
+    if (j.box) j.box.remove();
+    j.urls.forEach((u) => URL.revokeObjectURL(u));
+  }
+  PRB.addEventListener('click', () => { const open = !POP.hidden && POP.dataset.for === 'print'; endPrint(); if (open) closePop(); else printPop(); });
   return function destroy() {
     window.__gcPdfCtx = null;
+    endPrint();
     if (tourEl) { tourEl.remove(); tourEl = null; }
     if (RUL) { RUL.el.remove(); RUL = null; }
     QE.remove();

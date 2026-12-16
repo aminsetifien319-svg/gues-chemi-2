@@ -1806,3 +1806,24 @@ html[data-theme="dark"] .nonenote{background:#3a2b0e;color:#f1c66d;border-color:
 .lesson .pbar p,.lesson .pbar span{color:#fff}
 .lesson .pbar p{margin:3px 0}
 .lesson .bi .ar p[dir="ltr"]{text-align:right}
+
+/* v149: طباعة الدرس من قارئ PDF (طباعة فقط، دون تحميل) مع علامة خفيفة ببريد الطالب */
+.pvprint svg{stroke-width:2}
+.pvprr{display:flex;gap:10px;margin:4px 0 10px}
+.pvprr[hidden]{display:none}
+.pvprr label{flex:1;display:flex;flex-direction:column;gap:4px;font:600 12.5px Cairo,sans-serif;color:#cbd5e1}
+.pvprr input{width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid #3a3f46;border-radius:10px;background:#30343a;color:#fff;font:600 15px Outfit,sans-serif;text-align:center}
+.pvprgo{width:100%;margin-top:4px;padding:12px;border:0;border-radius:12px;background:#2563eb;color:#fff;font:700 15px Cairo,sans-serif;cursor:pointer}
+.pvprgo:hover{background:#1d4ed8}
+.pvprst{margin:4px 0 2px}
+#gcprint{display:none}
+@media print{
+  @page{size:landscape;margin:6mm}
+  html{background:#fff!important;height:auto!important;overflow:visible!important}
+  body.gcprinting{margin:0!important;padding:0!important;background:#fff!important;height:auto!important;min-height:0!important;overflow:visible!important}
+  body.gcprinting::after{content:none!important;display:none!important}
+  body.gcprinting #gcprint{display:block!important;position:static!important}
+  body.gcprinting #gcprint .gcpp{display:block!important;margin:0;break-inside:avoid;page-break-inside:avoid;break-after:page;page-break-after:always}
+  body.gcprinting #gcprint .gcpp:last-child{break-after:auto;page-break-after:auto}
+  body.gcprinting #gcprint img{display:block!important;width:100%!important;height:auto!important;max-height:196mm;object-fit:contain;margin:0 auto}
+}

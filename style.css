@@ -386,8 +386,8 @@ html[data-theme="dark"] .log{background:var(--soft)}
 html[data-theme="dark"] .kbd{color:#5d6f86}
 
 /* ---------- tools: exam · mistakes · favorites ---------- */
-.cl{display:block;font-size:12px;color:var(--mut)}
-.cl.on{color:var(--ok)} .cl.err{color:var(--warn)}
+.cl[data-cloud]{display:block;font-size:12px;color:var(--mut)}
+.cl[data-cloud].on{color:var(--ok)} .cl[data-cloud].err{color:var(--warn)}
 .tools{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}
 .tool{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:14px;align-items:center;padding:16px 18px;border-radius:var(--r);background:var(--card);box-shadow:var(--sh);transition:transform .15s}
 .tool:hover{transform:translateY(-2px)}
@@ -1827,3 +1827,6 @@ html[data-theme="dark"] .nonenote{background:#3a2b0e;color:#f1c66d;border-color:
   body.gcprinting #gcprint .gcpp:last-child{break-after:auto;page-break-after:auto}
   body.gcprinting #gcprint img{display:block!important;width:100%!important;height:auto!important;max-height:196mm;object-fit:contain;margin:0 auto}
 }
+/* v150: بعد إضافة زر الطباعة: شريط القارئ يتّسع في شاشة الهاتف */
+@media (max-width:480px){.pvnew .tx{display:none}.pvnew:not(.pvpaste){padding:0 8px}.pvtop{gap:5px}}
+@media (max-width:350px){.pvtop{gap:3px;padding-inline:4px}.pvfs{width:31px}.pvsel{max-width:66px}.pvback{padding:0 4px}}

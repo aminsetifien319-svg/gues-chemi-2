@@ -1,5 +1,5 @@
 // قارئ الدرس PDF داخل الموقع مع أدوات الكتابة (على طريقة Samsung Notes).
-// الصفحات صور محمية بعلامة البريد؛ لا تحميل ولا مشاركة. الطباعة (v149) فقط من زر 🖨 مع علامة خفيفة ببريد الطالب.
+// الصفحات صور محمية بعلامة البريد؛ لا تحميل ولا مشاركة. الطباعة (v150) فقط من زر 🖨 مع علامة خفيفة ببريد الطالب.
 // ملاحظات الطالب تُحفظ تلقائياً في حسابه (Firestore: notes/<email>/ch/<chapter>).
 
 const PEN_COLS = ['#e53935', '#fb8c00', '#fdd835', '#26c6b0', '#42a5f5', '#1e40af', '#8e44ad', '#111827', '#ffffff'];
@@ -1644,6 +1644,7 @@ export function mountPdf(root, o) {
   function pack() {
     lastTs = Date.now();
     const out = { v: 1, ts: lastTs, p: {} };
+    if (data.pm || ch.mvid) out.pm = data.pm || ch.mvid;   // رقم ترقيم الصفحات الذي كُتبت عليه الملاحظات
     if (data.x && Object.keys(data.x).length) out.x = data.x;
     if (data.tr && data.tr.length) out.tr = data.tr;
     if (data.bm && data.bm.length) out.bm = data.bm.filter((k) => /^n/.test(k) ? !!byKey[k] : true);
@@ -1668,7 +1669,7 @@ export function mountPdf(root, o) {
     }
     saving = false;
   }
-  function parse(j) { try { const d = JSON.parse(j); return d && d.p ? d : null; } catch (e) { return null; } }
+  function parse(j) { try { const d = JSON.parse(j); return d && d.p ? (o.mig ? o.mig(d) : d) : null; } catch (e) { return null; } }
   function applyData(d) {
     data = d; trashPrune();
     build(); restoreStart();
@@ -2024,7 +2025,7 @@ export function mountPdf(root, o) {
   FSB.addEventListener('click', toggleFull);
   $('[data-pv="hide"]').addEventListener('click', (e) => { const on = PV.classList.toggle('hidenotes'); e.currentTarget.classList.toggle('on', on); e.currentTarget.textContent = on ? '🙈' : '👁'; toast(on ? 'ملاحظاتك مخفية مؤقتاً (اضغط 🙈 لإظهارها)' : 'ملاحظاتك ظاهرة'); });
   document.addEventListener('fullscreenchange', onFsChange); document.addEventListener('webkitfullscreenchange', onFsChange);
-  /* ---------- v149: طباعة صفحات الدرس (طباعة فقط، دون تحميل الملف) مع علامة خفيفة ببريد الطالب ---------- */
+  /* ---------- v150: طباعة صفحات الدرس (طباعة فقط، دون تحميل الملف) مع علامة خفيفة ببريد الطالب ---------- */
   const PRB = $('[data-pv="print"]');
   let PRJ = null;   // { urls: [], box, done }
   function lessonIdx() { const p = pages[cur]; if (!p) return 0; if (p.li != null) return p.li; return Math.max(0, Math.min(N - 1, p.after == null ? 0 : p.after)); }

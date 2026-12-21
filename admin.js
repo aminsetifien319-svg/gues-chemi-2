@@ -2,8 +2,8 @@
 import {
   watchUser, signIn, signOutUser, isAdminUser, listRequests, listAllowed,
   approve, reject, removeAllowed, addAllowed, authAgeHours, uploadImage, uploadManifest, listProgress, loadManifest, listDevices, resetDevices, loadSubjects, saveSubjects, DEFAULT_SUBJECTS, configMissing, YEAR, YEAR_AR, listReports, setReportStatus, delReport, getImage
-} from './firebase.js?v=149';
-import { mountEditor } from './editor.js?v=149';
+} from './firebase.js?v=151';
+import { mountEditor } from './editor.js?v=151';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const box = $('#box');
@@ -289,8 +289,11 @@ function keepEdits(nm, cur) {
     // تصحيحات المحرّر تبقى فقط للأسئلة التي لم تتغيّر صورتها؛ إن تغيّر المحتوى تُحذف حتى لا تُطبَّق على سؤال آخر بنفس الرقم
     const oldImg = {};
     (cur.chapters || []).forEach((c) => (c.qcm || []).forEach((s) => s.q.forEach((q) => { oldImg['c' + c.id + s.key[0] + q.n] = q.q; })));
-    const A = Object.assign({}, (cur.fix && cur.fix.ans) || {}), keep = {};
-    nm.chapters.forEach((c) => c.qcm.forEach((s) => s.q.forEach((q) => { const k = 'c' + c.id + s.key[0] + q.n; if (A[k] && oldImg[k] === q.q) { keep[k] = A[k]; q.ans = A[k]; } })));
+    const A0 = Object.assign({}, (cur.fix && cur.fix.ans) || {}), keep = {};
+    // إن أعيد ترقيم الأسئلة (nm.mv: القديم ← الجديد، مطابقة بالنص) ننقل التصحيح إلى رقمه الجديد
+    const MQ = (nm.mv && nm.mv.id !== (cur.mv && cur.mv.id) && nm.mv.q) || null, A = {}, moved = {};
+    Object.keys(A0).forEach((k) => { if (MQ && MQ[k]) { A[MQ[k]] = A0[k]; moved[MQ[k]] = 1; } else if (!MQ || !(k in MQ)) A[k] = A0[k]; });
+    nm.chapters.forEach((c) => c.qcm.forEach((s) => s.q.forEach((q) => { const k = 'c' + c.id + s.key[0] + q.n; if (A[k] && (moved[k] || oldImg[k] === q.q)) { keep[k] = A[k]; q.ans = A[k]; } })));
     nm.fix = Object.assign({}, cur.fix, { ans: keep });
   }
 }

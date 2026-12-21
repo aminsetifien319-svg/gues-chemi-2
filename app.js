@@ -3,13 +3,13 @@ import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
   YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport, fsRecover
-} from './firebase.js?v=149';
-import { mountPdf } from './pdfv.js?v=149';
-import { fmt, typeset } from './rich.js?v=149';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=149';
-import './adhkar.js?v=149';
-import './pomodoro.js?v=149';
-import './quranremind.js?v=149';
+} from './firebase.js?v=151';
+import { mountPdf } from './pdfv.js?v=151';
+import { fmt, typeset } from './rich.js?v=151';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=151';
+import './adhkar.js?v=151';
+import './pomodoro.js?v=151';
+import './quranremind.js?v=151';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -96,6 +96,37 @@ function merge(a, b) {
   const E = [a.exam, b.exam].filter(Boolean).sort((x, y) => (y.t || y.start) - (x.t || x.start))[0] || null;
   o.exam = E && !H[E.id] ? E : null;
   return o;
+}
+// بعد إعادة ترقيم مادة (أسئلة/صفحات جديدة أُدخلت بين القديمة): ننقل تقدّم الطالب إلى الأرقام الجديدة، مرة واحدة لكل نسخة (علامة في prog.r)
+function migrate(p) {
+  if (!p) return p;
+  SUBJ.forEach((sj) => {
+    const mv = MS[sj.key] && MS[sj.key].mv; if (!mv || !mv.id) return;
+    const mk = '_mv_' + mv.id; if (p.r[mk]) return;
+    const Q = mv.q || {}, PG = mv.p || {};
+    const qk = (k) => (Object.prototype.hasOwnProperty.call(Q, k) ? Q[k] : k);
+    const fk = (k) => (k[0] === 'p' && PG[k.slice(1)] ? 'p' + PG[k.slice(1)] : qk(k));
+    const rk = (k) => PG[k] || k;
+    const remap = (m, f) => { const o = {}; Object.keys(m || {}).forEach((k) => { const nk = f(k); if (!(nk in o) || tOf(m[k]) > tOf(o[nk])) o[nk] = m[k]; }); return o; };
+    p.a = remap(p.a, qk); p.sr = remap(p.sr, qk); p.f = remap(p.f, fk); p.r = remap(p.r, rk);
+    const ex = (e) => { if (!e || !e.keys) return; e.keys = e.keys.map(qk); ['ans', 'flag', 'lock'].forEach((f) => { if (e[f]) e[f] = remap(e[f], qk); }); };
+    ex(p.exam); (p.hist || []).forEach(ex);
+    if (p.last) p.last = String(p.last).replace(/\/p\/(\d+)/, (x, n) => '/p/' + rk(n));
+    p.r[mk] = { t: 1 };
+  });
+  return p;
+}
+// نفس الشيء لملاحظات الطالب على الدرس PDF (المفاتيح = رقم الصفحة في ملف الدرس)
+function noteMig(ch, d) {
+  const K = ch && ch.mvk; if (!d || !d.p || !K || d.pm === ch.mvid) return d;
+  const f = (k) => (/^\d+$/.test(String(k)) && K[k] != null ? String(K[k]) : k);
+  const P = {}; Object.keys(d.p).forEach((k) => { const nk = f(k); P[nk] = (P[nk] || []).concat(d.p[k]); }); d.p = P;
+  if (d.x) { const X = {}; Object.keys(d.x).forEach((k) => { const nk = f(k); X[nk] = (X[nk] || []).concat(d.x[k]); }); d.x = X; }
+  if (d.oc) { const O = {}; Object.keys(d.oc).forEach((k) => { O[f(k)] = d.oc[k]; }); d.oc = O; }
+  if (d.bm) d.bm = d.bm.map(f).filter((k, i, a) => a.indexOf(k) === i);
+  (d.tr || []).forEach((e) => { if (e.kind === 'page' && e.after != null) e.after = +f(e.after); if (e.kind === 'erase' && e.k != null) e.k = f(e.k); });
+  d.pm = ch.mvid;
+  return d;
 }
 function save(immediate) {
   try { localStorage.setItem(KEY, JSON.stringify(prog)); } catch (e) {}
@@ -230,7 +261,7 @@ window.addEventListener('appinstalled', () => { installEvt = null; renderUser();
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); }); }
 
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 149;
+const APP_V = 151;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -405,6 +436,7 @@ function start(remote) {
   const sm = $('.brand small'); if (sm) sm.textContent = subj().en + ' · ' + YEAR_EN + ' Pharmacy';
   SUBJ.forEach((sj) => { const MM = MS[sj.key]; const FIX = (MM.fix && MM.fix.ans) || {}; MM.chapters.forEach((ch) => {   // كل المواد معاً (وتصحيحات الأجوبة من المحرّر)
     ch.sub = sj.key;
+    if (MM.mv && MM.mv.k && MM.mv.k[ch.id]) { ch.mvk = MM.mv.k[ch.id]; ch.mvid = MM.mv.id; }
     const list = [];
     ch.sections.forEach((s) => s.pages.forEach((p) => list.push({ img: p.img, imgs: p.imgs, n: p.n, t: p.t, qs: p.qs, sec: s.en, secAr: s.ar, rev: false })));
     ch.revision.forEach((p) => list.push({ img: p.img, imgs: p.imgs, n: p.n, t: p.t, qs: p.qs, sec: 'Revision', secAr: p.ar || 'المراجعة', rev: true }));
@@ -414,7 +446,7 @@ function start(remote) {
       set.q.forEach((q, i) => { const k = s + q.n; if (FIX[k]) q.ans = FIX[k]; ITEMS[k] = { key: k, ch: ch, set: set, q: q, i: i }; SETKEYS[s].push(k); });
     });
   }); });
-  prog = merge(readLocal(), remote);
+  prog = merge(migrate(readLocal()), migrate(remote));
   revRes = {}; revLists = {}; quizSel = {};
   ready = true;
   startAI();
@@ -1031,7 +1063,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=149').then((m) => m.mountAI({
+  import('./ai.js?v=151').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)
@@ -1043,7 +1075,7 @@ function pdfPage(ch, i) {
   VIEW.innerHTML = '<div class="pvwrap"></div>';
   PDFV = mountPdf(VIEW.firstChild, {
     ch: ch, start: i, esc: esc, wm: watermark, getImage: getImage, uid: me.email,
-    loadNotes: (cid) => loadNotes(me.email, cid), saveNotes: (cid, j) => saveNotes(me.email, cid, j),
+    loadNotes: (cid) => loadNotes(me.email, cid), saveNotes: (cid, j) => saveNotes(me.email, cid, j), mig: (d) => noteMig(ch, d),
     loadMedia: (id) => loadMedia(me.email, id), saveMedia: (id, d) => saveMedia(me.email, id, d)
   });
 }
@@ -1298,6 +1330,7 @@ async function minePage(tab) {
     let d = null; try { const j = await loadNotes(me.email, ch.id); d = j ? JSON.parse(j) : null; } catch (e) {}
     if (!d) { try { d = JSON.parse(localStorage.getItem('gueschemi.pvn.' + me.email + '.' + ch.id) || 'null'); } catch (e) {} }
     if (!d || !d.p) return;
+    d = noteMig(ch, d);
     const P = d.p, lesson = (k) => /^\d+$/.test(k);
     const needTX = Object.keys(P).some((k) => lesson(k) && P[k].some((s) => s.t === 'h' || s.t === 'tp')) || (d.bm || []).length;
     let TX = null; if (needTX && ch.pdfT) { try { TX = JSON.parse(await getImage(ch.pdfT)).p || null; } catch (e) {} }
@@ -1452,7 +1485,7 @@ function normS(s) {
   return String(s || '').toLowerCase().replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ')
     .replace(/[ً-ْٰـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
     .replace(/[₀-₉]/g, (c) => String(c.charCodeAt(0) - 8320)).replace(/[⁰¹²³⁴-⁹]/g, (c) => ({ '⁰': '0', '¹': '1', '²': '2', '³': '3' }[c] || String(c.charCodeAt(0) - 8304)))
-    .replace(/\s+/g, ' ');
+    .replace(/[\u200e\u200f\u2060\u2066-\u2069]/g, '').replace(/\s+/g, ' ');
 }
 const plainText = (h) => String(h || '').replace(/<figure[\s\S]*?<\/figure>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 async function buildIndex() {

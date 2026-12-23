@@ -3,13 +3,13 @@ import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
   YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport, fsRecover
-} from './firebase.js?v=151';
-import { mountPdf } from './pdfv.js?v=151';
-import { fmt, typeset } from './rich.js?v=151';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=151';
-import './adhkar.js?v=151';
-import './pomodoro.js?v=151';
-import './quranremind.js?v=151';
+} from './firebase.js?v=153';
+import { mountPdf } from './pdfv.js?v=153';
+import { fmt, typeset } from './rich.js?v=153';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=153';
+import './adhkar.js?v=153';
+import './pomodoro.js?v=153';
+import './quranremind.js?v=153';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -100,8 +100,9 @@ function merge(a, b) {
 // بعد إعادة ترقيم مادة (أسئلة/صفحات جديدة أُدخلت بين القديمة): ننقل تقدّم الطالب إلى الأرقام الجديدة، مرة واحدة لكل نسخة (علامة في prog.r)
 function migrate(p) {
   if (!p) return p;
-  SUBJ.forEach((sj) => {
-    const mv = MS[sj.key] && MS[sj.key].mv; if (!mv || !mv.id) return;
+  // prev: نقلات سابقة (الأقدم أولاً) لمن لم يفتح الموقع بين نسختين
+  SUBJ.forEach((sj) => { const m0 = MS[sj.key] && MS[sj.key].mv; (m0 ? (m0.prev || []).concat([m0]) : []).forEach((mv) => {
+    if (!mv || !mv.id) return;
     const mk = '_mv_' + mv.id; if (p.r[mk]) return;
     const Q = mv.q || {}, PG = mv.p || {};
     const qk = (k) => (Object.prototype.hasOwnProperty.call(Q, k) ? Q[k] : k);
@@ -113,7 +114,7 @@ function migrate(p) {
     ex(p.exam); (p.hist || []).forEach(ex);
     if (p.last) p.last = String(p.last).replace(/\/p\/(\d+)/, (x, n) => '/p/' + rk(n));
     p.r[mk] = { t: 1 };
-  });
+  }); });
   return p;
 }
 // نفس الشيء لملاحظات الطالب على الدرس PDF (المفاتيح = رقم الصفحة في ملف الدرس)
@@ -261,7 +262,7 @@ window.addEventListener('appinstalled', () => { installEvt = null; renderUser();
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); }); }
 
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 151;
+const APP_V = 153;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -436,7 +437,7 @@ function start(remote) {
   const sm = $('.brand small'); if (sm) sm.textContent = subj().en + ' · ' + YEAR_EN + ' Pharmacy';
   SUBJ.forEach((sj) => { const MM = MS[sj.key]; const FIX = (MM.fix && MM.fix.ans) || {}; MM.chapters.forEach((ch) => {   // كل المواد معاً (وتصحيحات الأجوبة من المحرّر)
     ch.sub = sj.key;
-    if (MM.mv && MM.mv.k && MM.mv.k[ch.id]) { ch.mvk = MM.mv.k[ch.id]; ch.mvid = MM.mv.id; }
+    (MM.mv ? (MM.mv.prev || []).concat([MM.mv]) : []).forEach((mv) => { if (mv && mv.k && mv.k[ch.id]) { ch.mvk = mv.k[ch.id]; ch.mvid = mv.id; } });
     const list = [];
     ch.sections.forEach((s) => s.pages.forEach((p) => list.push({ img: p.img, imgs: p.imgs, n: p.n, t: p.t, qs: p.qs, sec: s.en, secAr: s.ar, rev: false })));
     ch.revision.forEach((p) => list.push({ img: p.img, imgs: p.imgs, n: p.n, t: p.t, qs: p.qs, sec: 'Revision', secAr: p.ar || 'المراجعة', rev: true }));
@@ -464,7 +465,7 @@ function start(remote) {
 function sumCh() {
   const S = M && M.summary;
   if (!S || !S.pdf || !S.pdf.length) return null;
-  return { id: S.id, en: S.en, ar: S.ar, pdf: S.pdf, pdfR: S.pdfR, pdfT: S.pdfT, sub: CURS, back: '#/', href: '#/summary' };
+  return { id: S.id, en: S.en, ar: S.ar, pdf: S.pdf, pdfR: S.pdfR, pdfT: S.pdfT, mvk: S.mvk, mvid: S.mvid, sub: CURS, back: '#/', href: '#/summary' };   // mvk: نقل ملاحظات الطالب إذا تغيّر ترقيم صفحات الملخص
 }
 function parse() {
   const raw = (location.hash || '#/').replace(/^#\/?/, '');
@@ -1063,7 +1064,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=151').then((m) => m.mountAI({
+  import('./ai.js?v=153').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)

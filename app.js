@@ -2,14 +2,14 @@
 import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
-  YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport, fsRecover
-} from './firebase.js?v=153';
-import { mountPdf } from './pdfv.js?v=153';
-import { fmt, typeset } from './rich.js?v=153';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=153';
-import './adhkar.js?v=153';
-import './pomodoro.js?v=153';
-import './quranremind.js?v=153';
+  YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport, fsRecover, lastAuthErr
+} from './firebase.js?v=154';
+import { mountPdf } from './pdfv.js?v=154';
+import { fmt, typeset } from './rich.js?v=154';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=154';
+import './adhkar.js?v=154';
+import './pomodoro.js?v=154';
+import './quranremind.js?v=154';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -208,11 +208,20 @@ function gate(inner) {
   window.scrollTo(0, 0);
 }
 const acts = (a) => '<p class="acts">' + a + '</p>';
+const LOGIN_FAIL = 'لم يكتمل الدخول. افتح الموقع في متصفح Chrome نفسه (وليس من داخل تطبيق آخر) ثم أعد المحاولة.';
+// من سبق له الدخول على هذا المتصفح: نذكّره بحسابه، ونعرض رمز السبب إن وُجد (للمشرف)
+function lastNote() {
+  let m = ''; try { m = localStorage.getItem('gc_last') || ''; } catch (e) {}
+  const c = m ? lastAuthErr() : '';
+  return (m ? '<p class="small">آخر حساب دخلت به هنا: <bdi class="lat" dir="ltr">' + esc(m) + '</bdi>. اختر الحساب نفسه.</p>' : '') +
+    (inApp() ? '<p class="err">أنت تفتح الموقع من داخل تطبيق. افتحه في Chrome أو Safari من ⋮ ← «فتح في المتصفح».</p>' : '') +
+    (c ? '<p class="small lat" dir="ltr">' + esc(c) + '</p>' : '');
+}
 function gLogin(msg) {
   if (configMissing) return gate('<h1>الموقع غير مُهيّأ بعد</h1><p>الصق إعدادات Firebase في الملف <b class="lat">firebase-config.js</b>.</p>');
   gate('<h1>' + (YEAR_EXPLICIT ? YEAR_AR + ' صيدلة' : 'دروس الصيدلة') + '</h1><p>الدروس والكيسيام متاحة للطلبة المقبولين فقط. سجّل الدخول بحساب Google.</p>' +
     (msg ? '<p class="err" role="alert">' + esc(msg) + '</p>' : '') +
-    acts('<button type="button" class="btn pri g" data-act="login"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>الدخول بحساب Google</button>'));
+    acts('<button type="button" class="btn pri g" data-act="login"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>الدخول بحساب Google</button>') + lastNote());
 }
 // لا طلبات وصول من الموقع: الطالب يراسل المشرف ببريده، والمشرف يضيفه يدوياً في صفحة الإدارة (للسنة الصحيحة)
 function gRequest(u) {
@@ -262,7 +271,7 @@ window.addEventListener('appinstalled', () => { installEvt = null; renderUser();
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); }); }
 
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 153;
+const APP_V = 154;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -398,7 +407,12 @@ async function swapDevice(oldId) {
 async function onUser(u) {
   me = u; isAdmin = false; M = null; cloud = 'off';
   renderUser();
-  if (!u) { gLogin(); return; }
+  if (!u) {
+    let redir = false; try { redir = sessionStorage.getItem('gc_redir') === '1'; sessionStorage.removeItem('gc_redir'); } catch (e) {}
+    gLogin(redir ? LOGIN_FAIL : ''); return;
+  }
+  try { localStorage.setItem('gc_last', u.email); sessionStorage.removeItem('gc_redir'); } catch (e) {}
+  try { if (/chrome|chromium/i.test(navigator.userAgent)) persist(); } catch (e) {}   // نطلب من المتصفح ألا يمسح ذاكرة الموقع
   KEY = (YEAR === 2 ? 'gueschemi.y2.v4:' : 'gueschemi.v4:') + u.email;   // تقدّم منفصل لكل سنة
   gate('<p>جارٍ التحقق من حسابك…</p>');
   try {
@@ -1064,7 +1078,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=153').then((m) => m.mountAI({
+  import('./ai.js?v=154').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)
@@ -1855,8 +1869,8 @@ document.addEventListener('click', async (e) => {
   const a = t.closest('[data-act]');
   if (a) {
     const act = a.dataset.act;
-    if (act === 'login') { try { await signIn(); } catch (err) { if (!(err && err.code === 'auth/popup-closed-by-user')) gLogin(friendly(err)); } }
-    else if (act === 'logout') { if (unwatch) { unwatch(); unwatch = null; } pendingM = null; if (pushTimer) await push(); clearInterval(tick); quizSel = {}; revRes = {}; revLists = {}; IDX = null; Object.keys(TXT).forEach((k) => delete TXT[k]); Object.keys(FCD).forEach((k) => delete FCD[k]); Object.keys(FCARDS).forEach((k) => delete FCARDS[k]); FS = null; wmUrl = ''; ready = false; cloud = 'off'; await signOutUser(); }
+    if (act === 'login') { try { await signIn(); } catch (err) { gLogin(err && /popup-closed-by-user|cancelled-popup-request/.test(err.code || '') ? LOGIN_FAIL : friendly(err)); } }
+    else if (act === 'logout') { try { localStorage.removeItem('gc_last'); } catch (e2) {} if (unwatch) { unwatch(); unwatch = null; } pendingM = null; if (pushTimer) await push(); clearInterval(tick); quizSel = {}; revRes = {}; revLists = {}; IDX = null; Object.keys(TXT).forEach((k) => delete TXT[k]); Object.keys(FCD).forEach((k) => delete FCD[k]); Object.keys(FCARDS).forEach((k) => delete FCARDS[k]); FS = null; wmUrl = ''; ready = false; cloud = 'off'; await signOutUser(); }
     else if (act === 'copymail') { const m = a.dataset.mail || ''; const done = () => { a.textContent = '✓ نُسخ البريد'; setTimeout(() => { if (a.isConnected) a.textContent = '📋 نسخ البريد'; }, 2500); }; try { await navigator.clipboard.writeText(m); done(); } catch (e2) { const ta = document.createElement('textarea'); ta.value = m; ta.style.cssText = 'position:fixed;top:-100px;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e3) {} ta.remove(); } }
     else if (act === 'recheck') onUser(me);
     else if (act === 'dlall') downloadAll();

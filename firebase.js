@@ -1,27 +1,57 @@
 // طبقة الاتصال بـ Firebase: الدخول بحساب Google وقراءة/كتابة Firestore.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
-  getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signInWithCredential, signOut
+  initializeAuth, browserPopupRedirectResolver, browserLocalPersistence, indexedDBLocalPersistence, browserSessionPersistence, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signInWithCredential, signOut
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, CACHE_SIZE_UNLIMITED,
   doc, getDoc, getDocFromCache, getDocFromServer, onSnapshot, getDocs, setDoc, deleteDoc, collection, serverTimestamp, writeBatch, query, orderBy, limit
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import * as CFG from './firebase-config.js?v=153';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider, ReCaptchaV3Provider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js';
+import * as CFG from './firebase-config.js?v=154';
 const firebaseConfig = CFG.firebaseConfig;
 
 export const configMissing = !firebaseConfig.apiKey || String(firebaseConfig.apiKey).indexOf('PASTE') === 0;
 
 let auth = null, db = null;
+
+/* ---------- البقاء مسجَّلاً ----------
+   عند كل فتح، تتحقق مكتبة Firebase من الحساب على الخادم، وأي رد خطأ (ضغط، حصة، App Check، عطل مؤقت) كان يمسح الدخول من الجهاز
+   فيرجع الطالب لشاشة الدخول. هنا: لا نخرجه إلا إذا قال الخادم صراحةً إن الجلسة انتهت أو أُلغيت، وغير ذلك يُعامل كانقطاع مؤقت. */
+const AUTH_END = /^(TOKEN_EXPIRED|USER_DISABLED|USER_NOT_FOUND|INVALID_ID_TOKEN|INVALID_REFRESH_TOKEN|MISSING_REFRESH_TOKEN|INVALID_GRANT|CREDENTIAL_TOO_OLD_LOGIN_AGAIN)\b/i;
+function noteAuth(code) { try { localStorage.setItem('gc_autherr', JSON.stringify({ c: String(code).slice(0, 80), t: Date.now() })); } catch (e) {} }
+export function lastAuthErr() { try { const x = JSON.parse(localStorage.getItem('gc_autherr') || 'null'); return x && Date.now() - x.t < 3 * 864e5 ? x.c : ''; } catch (e) { return ''; } }
+function guardAuthFetch() {
+  if (typeof window === 'undefined' || !window.fetch || window.fetch.gcGuard) return;
+  const real = window.fetch.bind(window);
+  const g = async (input, init) => {
+    const res = await real(input, init);
+    const url = String((input && input.url) || input);
+    if (res.ok || !/^https:\/\/(identitytoolkit\.googleapis\.com\/v1\/accounts:lookup|securetoken\.googleapis\.com\/v1\/token)\b/.test(url)) return res;
+    let code = '';
+    try { const j = await res.clone().json(); code = String((j.error && (j.error.message || j.error.status || j.error)) || ''); } catch (e) {}
+    noteAuth(res.status + ' ' + code);
+    if (AUTH_END.test(code)) return res;
+    throw new TypeError('auth temporary error');   // المكتبة تعامله كانقطاع شبكة: يبقى الطالب مسجَّلاً
+  };
+  g.gcGuard = 1; window.fetch = g;
+}
+// الدخول يُحفظ أولاً في localStorage: لا يمسحه المتصفح حين تمتلئ ذاكرة الهاتف كما يفعل مع IndexedDB (حيث الدروس المحفوظة).
+// الدخول المحفوظ سابقاً في IndexedDB يُنقل وحده. وإن كانت localStorage ممتلئة نبقى على الترتيب القديم.
+function authStores() {
+  let ok = false;
+  try { localStorage.setItem('gc_t', 'x'.repeat(24000)); ok = true; } catch (e) {}
+  try { localStorage.removeItem('gc_t'); } catch (e) {}
+  return ok ? [browserLocalPersistence, indexedDBLocalPersistence, browserSessionPersistence] : [indexedDBLocalPersistence, browserLocalPersistence, browserSessionPersistence];
+}
 if (!configMissing) {
   const app = initializeApp(firebaseConfig);
+  // App Check قبل الدخول: طلب التحقق من الحساب عند فتح الموقع يجب أن يحمل رمزه، وإلا قد يُرفض
   if (CFG.appCheckSiteKey) {
-    // يُحمَّل فقط عند تفعيله، حتى لا يتعطل الموقع إن لم يُضبط
-    import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js').then((m) => {
-      try { m.initializeAppCheck(app, { provider: CFG.appCheckEnterprise ? new m.ReCaptchaEnterpriseProvider(CFG.appCheckSiteKey) : new m.ReCaptchaV3Provider(CFG.appCheckSiteKey), isTokenAutoRefreshEnabled: true }); } catch (e) {}
-    }).catch(() => {});
+    try { initializeAppCheck(app, { provider: CFG.appCheckEnterprise ? new ReCaptchaEnterpriseProvider(CFG.appCheckSiteKey) : new ReCaptchaV3Provider(CFG.appCheckSiteKey), isTokenAutoRefreshEnabled: true }); } catch (e) {}
   }
-  auth = getAuth(app);
+  guardAuthFetch();
+  auth = initializeAuth(app, { popupRedirectResolver: browserPopupRedirectResolver, persistence: authStores() });
   // نخزّن الصور في ذاكرة المتصفح بعد أول تحميل حتى لا تُحمَّل كل مرة (أسرع وأوفر).
   // جهاز تعطّلت عليه ذاكرة Firestore المحلية مرتين: نعمل بذاكرة مؤقتة (دون تخزين على الجهاز)
   let memOnly = false;
@@ -128,6 +158,7 @@ export async function signIn() {
     await signInWithPopup(auth, provider);
   } catch (err) {
     if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
+      try { sessionStorage.setItem('gc_redir', '1'); } catch (e) {}
       await signInWithRedirect(auth, provider);
       return;
     }

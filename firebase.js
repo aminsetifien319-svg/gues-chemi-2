@@ -7,13 +7,13 @@ import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, CACHE_SIZE_UNLIMITED,
   doc, getDoc, getDocFromCache, getDocFromServer, onSnapshot, getDocs, setDoc, deleteDoc, collection, serverTimestamp, writeBatch, query, orderBy, limit
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-import { initializeAppCheck, ReCaptchaEnterpriseProvider, ReCaptchaV3Provider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js';
-import * as CFG from './firebase-config.js?v=154';
+import { getToken as acToken, initializeAppCheck, ReCaptchaEnterpriseProvider, ReCaptchaV3Provider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js';
+import * as CFG from './firebase-config.js?v=155';
 const firebaseConfig = CFG.firebaseConfig;
 
 export const configMissing = !firebaseConfig.apiKey || String(firebaseConfig.apiKey).indexOf('PASTE') === 0;
 
-let auth = null, db = null;
+let auth = null, db = null, APPCHECK = null;
 
 /* ---------- البقاء مسجَّلاً ----------
    عند كل فتح، تتحقق مكتبة Firebase من الحساب على الخادم، وأي رد خطأ (ضغط، حصة، App Check، عطل مؤقت) كان يمسح الدخول من الجهاز
@@ -48,7 +48,7 @@ if (!configMissing) {
   const app = initializeApp(firebaseConfig);
   // App Check قبل الدخول: طلب التحقق من الحساب عند فتح الموقع يجب أن يحمل رمزه، وإلا قد يُرفض
   if (CFG.appCheckSiteKey) {
-    try { initializeAppCheck(app, { provider: CFG.appCheckEnterprise ? new ReCaptchaEnterpriseProvider(CFG.appCheckSiteKey) : new ReCaptchaV3Provider(CFG.appCheckSiteKey), isTokenAutoRefreshEnabled: true }); } catch (e) {}
+    try { APPCHECK = initializeAppCheck(app, { provider: CFG.appCheckEnterprise ? new ReCaptchaEnterpriseProvider(CFG.appCheckSiteKey) : new ReCaptchaV3Provider(CFG.appCheckSiteKey), isTokenAutoRefreshEnabled: true }); } catch (e) {}
   }
   guardAuthFetch();
   auth = initializeAuth(app, { popupRedirectResolver: browserPopupRedirectResolver, persistence: authStores() });
@@ -96,6 +96,37 @@ if (typeof window !== 'undefined') {
 
 // دون إنترنت: نقرأ من ذاكرة الجهاز مباشرة بدل انتظار الخادم
 const fromServer = (ref) => (typeof navigator !== 'undefined' && navigator.onLine === false) ? getDocFromCache(ref) : getDocFromServer(ref);
+const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('timeout'), { code: 'timeout' })), ms))]);
+/* طريق بديل للقراءة (طلب HTTPS عادي) حين يفشل اتصال Firestore المستمر، كما في شبكات ضعيفة أو تحجبه.
+   ويعطينا السبب الحقيقي أيضاً (مثل resource-exhausted = انتهت الحصة). بنفس صلاحيات الطالب: القواعد تُطبَّق عليه كالعادة. */
+async function restDoc(col, id) {
+  const u = auth && auth.currentUser; if (!u) throw Object.assign(new Error('no user'), { code: 'unauthenticated' });
+  const h = { Authorization: 'Bearer ' + await timeout(u.getIdToken(), 15000) };
+  if (APPCHECK) { try { h['X-Firebase-AppCheck'] = (await timeout(acToken(APPCHECK), 10000)).token; } catch (e) {} }
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, tm = ctl && setTimeout(() => ctl.abort(), 45000);
+  try {
+    const res = await fetch('https://firestore.googleapis.com/v1/projects/' + firebaseConfig.projectId + '/databases/(default)/documents/' + col + '/' + encodeURIComponent(id), { headers: h, signal: ctl ? ctl.signal : undefined });
+    if (res.status === 404) return null;
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error((j.error && j.error.message) || 'HTTP ' + res.status), { code: String((j.error && j.error.status) || res.status).toLowerCase().replace(/_/g, '-') });
+    const o = {}; Object.keys(j.fields || {}).forEach((k) => { o[k] = j.fields[k].stringValue; });
+    return o;
+  } finally { clearTimeout(tm); }
+}
+// نسأل Firestore أولاً، فإن تأخر 5 ثوانٍ أو فشل نسأل بالطريق البديل معه، ونأخذ أول جواب ناجح
+let NETBAD = 0;   // آخر مرة تعطّل فيها الاتصال المستمر: نبدأ عندها بالطريق البديل فوراً
+const wrapDoc = (d) => ({ exists: () => !!d, data: () => d });
+function hedge(sdk, col, id) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return sdk();
+  return new Promise((ok, no) => {
+    let done = false, started = false, open = 1, last = null;
+    const win = (s) => { if (!done) { done = true; clearTimeout(tm); ok(s); } };
+    const lose = (e, rest) => { open--; if (rest || !last) last = e; if (!open && !done) { done = true; no(last); } };
+    const rest = () => { if (started || done) return; started = true; open++; NETBAD = Date.now(); restDoc(col, id).then((d) => win(wrapDoc(d)), (e) => lose(e, true)); };
+    const tm = setTimeout(rest, Date.now() - NETBAD < 60000 ? 0 : 5000);
+    sdk().then(win, (e) => { clearTimeout(tm); rest(); lose(e); });
+  });
+}
 const lower = (s) => String(s || '').trim().toLowerCase();
 
 /* ---------- السنة الدراسية: الأولى أو الثانية (كل سنة لها محتواها وطلبتها في مجموعات منفصلة) ---------- */
@@ -114,7 +145,7 @@ export function yearUrl(y) { return location.pathname + '?y=' + y + (location.ha
 export function switchYear(y) { try { localStorage.setItem('gueschemi.year', String(y)); } catch (e) {} location.href = yearUrl(y); }
 // هل الحساب مقبول في سنة معيّنة؟ (يُستعمل لتوجيه الطالب تلقائياً لسنته)
 export async function hasYear(email, y) {
-  try { const s = await fromServer(doc(db, C('allowed', y), email)); return s.exists(); } catch (e) { return false; }
+  try { const s = await hedge(() => fromServer(doc(db, C('allowed', y), email)), C('allowed', y), email); return s.exists(); } catch (e) { return false; }
 }
 
 /* ---------- الدخول ---------- */
@@ -172,16 +203,18 @@ export async function authAgeHours() {
   const r = await u.getIdTokenResult();
   return (Date.now() / 1000 - Number(r.claims.auth_time || 0)) / 3600;
 }
+export async function refreshAuth() { const u = auth && auth.currentUser; if (u) await timeout(u.getIdToken(true), 15000); }
 export function signOutUser() { return signOut(auth); }
 
 /* ---------- صلاحية الطالب ---------- */
+const readDoc = (col, id) => { const ref = doc(db, col, id); return hedge(() => fromServer(ref).catch(() => getDoc(ref)), col, id); };
 export async function getAccess(email) {
-  const adm = await fromServer(doc(db, 'admins', email)).catch(() => getDoc(doc(db, 'admins', email)));
+  const adm = await readDoc('admins', email);
   if (adm.exists()) return 'admin';
-  const al = await fromServer(doc(db, C('allowed'), email)).catch(() => getDoc(doc(db, C('allowed'), email)));
+  const al = await readDoc(C('allowed'), email);
   if (al.exists()) return 'allowed';
-  const rq = await getDoc(doc(db, C('requests'), email));
-  return rq.exists() ? 'pending' : 'none';
+  const rq = await getDoc(doc(db, C('requests'), email)).catch(() => null);
+  return rq && rq.exists() ? 'pending' : 'none';
 }
 
 export async function sendRequest(user) {
@@ -196,10 +229,10 @@ export async function sendRequest(user) {
 // الفهرس صغير ويُقرأ من الخادم دائماً حتى يظهر أي تحديث فوراً.
 export async function loadManifest(id) {
   const ref = doc(db, C('content'), id || 'manifest');
-  // من الخادم دائماً (مع محاولة ثانية)، ولا نرجع للنسخة المحفوظة إلا دون إنترنت.
-  const s = await fromServer(ref)
+  // من الخادم دائماً (مع محاولة ثانية وطريق بديل)، ولا نرجع للنسخة المحفوظة إلا دون إنترنت.
+  const s = await hedge(() => fromServer(ref)
     .catch(() => new Promise((r) => setTimeout(r, 1500)).then(() => fromServer(ref)))
-    .catch(() => getDoc(ref));
+    .catch(() => getDoc(ref)), C('content'), id || 'manifest');
   if (!s.exists()) return null;
   return JSON.parse(s.data().json);
 }
@@ -225,7 +258,7 @@ const memo = new Map();
 export function getImage(id) {
   if (memo.has(id)) return memo.get(id);
   const ref = doc(db, C('content'), 'img_' + id);
-  const p = getDocFromCache(ref).catch(() => getDoc(ref)).then((s) => {
+  const p = getDocFromCache(ref).catch(() => getDoc(ref)).catch(() => restDoc(C('content'), 'img_' + id).then((d) => ({ exists: () => !!d, data: () => d }))).then((s) => {
     if (!s.exists()) throw new Error('missing image ' + id);
     return s.data().d;
   });
@@ -236,7 +269,7 @@ export function getImage(id) {
 
 /* ---------- تقدّم الطالب (يتبعه على كل أجهزته) ---------- */
 export async function loadProgress(email) {
-  const s = await fromServer(doc(db, C('progress'), email));
+  const s = await hedge(() => fromServer(doc(db, C('progress'), email)), C('progress'), email);
   return s.exists() ? s.data().json : null;
 }
 
@@ -392,9 +425,9 @@ export async function uploadManifest(manifest, id) {
 export const DEFAULT_SUBJECTS = [{ key: 'gen', doc: 'manifest', en: 'General Chemistry', ar: 'الكيمياء العامة' }];
 export async function loadSubjects() {
   const ref = doc(db, C('content'), 'subjects');
-  let s = null;
-  try { s = await fromServer(ref); } catch (e) { try { s = await getDoc(ref); } catch (e2) { s = null; } }
-  if (!s || !s.exists()) return YEAR === 2 ? [] : DEFAULT_SUBJECTS.slice();
+  // فشل القراءة يُرمى كخطأ، ولا يُعامل كأن السنة بلا محتوى
+  const s = await hedge(() => fromServer(ref).catch(() => getDoc(ref)), C('content'), 'subjects');
+  if (!s.exists()) return YEAR === 2 ? [] : DEFAULT_SUBJECTS.slice();
   const DEF = YEAR === 2 ? [] : DEFAULT_SUBJECTS.slice();
   try { const L = JSON.parse(s.data().json); return Array.isArray(L) && L.length ? L : DEF; } catch (e) { return DEF; }
 }

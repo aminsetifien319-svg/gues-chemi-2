@@ -2,14 +2,14 @@
 import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
-  YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport, fsRecover, lastAuthErr
-} from './firebase.js?v=154';
-import { mountPdf } from './pdfv.js?v=154';
-import { fmt, typeset } from './rich.js?v=154';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=154';
-import './adhkar.js?v=154';
-import './pomodoro.js?v=154';
-import './quranremind.js?v=154';
+  YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport, fsRecover, lastAuthErr, refreshAuth
+} from './firebase.js?v=155';
+import { mountPdf } from './pdfv.js?v=155';
+import { fmt, typeset } from './rich.js?v=155';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=155';
+import './adhkar.js?v=155';
+import './pomodoro.js?v=155';
+import './quranremind.js?v=155';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -271,7 +271,7 @@ window.addEventListener('appinstalled', () => { installEvt = null; renderUser();
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); }); }
 
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 154;
+const APP_V = 155;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -404,6 +404,26 @@ async function swapDevice(oldId) {
 /* =================================================================
    المسار الرئيسي
    ================================================================= */
+let LOADN = 0;
+// المواد وفهارسها: نعيد المحاولة وحدنا عند فشل القراءة، ونحتفظ بالسبب الحقيقي
+async function loadAll() {
+  let SL = null, err = null; MS = {}; MJS = {};
+  const none = new Set(), WAIT = [0, 2500, 6000];
+  for (let k = 0; k < WAIT.length; k++) {
+    if (k) {
+      if (!ready) gate('<p>الاتصال ضعيف، نعيد المحاولة… <span class="lat">' + (k + 1) + ' / ' + WAIT.length + '</span></p>');
+      await new Promise((ok) => setTimeout(ok, WAIT[k]));
+      if (/permission-denied|unauthenticated/.test((err && err.code) || '')) await refreshAuth().catch(() => {});
+    }
+    err = null;
+    if (!SL) { try { SL = await loadSubjects(); } catch (e) { err = e; continue; } }
+    await Promise.all(SL.filter((x) => !MS[x.key] && !none.has(x.key)).map((x) => loadManifest(x.doc).then((m) => {
+      if (m && m.chapters && m.chapters.length) { MS[x.key] = m; MJS[x.key] = JSON.stringify(m); } else none.add(x.key);
+    }, (e) => { err = e; })));
+    if (!err || (k && Object.keys(MS).length)) break;
+  }
+  return { SL: SL || [], err: err };
+}
 async function onUser(u) {
   me = u; isAdmin = false; M = null; cloud = 'off';
   renderUser();
@@ -423,18 +443,22 @@ async function onUser(u) {
     if (acc === 'admin' || acc === 'allowed') {
       isAdmin = (acc === 'admin');
       if (!isAdmin) { const dv = await checkDevice(); if (!dv.ok) return gDevices(dv.d); }
-      let SL = [];
-      try { SL = await loadSubjects(); } catch (e) { SL = [{ key: 'gen', doc: 'manifest', en: 'General Chemistry', ar: 'الكيمياء العامة' }]; }
-      MS = {}; MJS = {};
-      const got = await Promise.all(SL.map((x) => loadManifest(x.doc).catch(() => null)));
-      SL.forEach((x, i) => { const m = got[i]; if (m && m.chapters && m.chapters.length) { MS[x.key] = m; MJS[x.key] = JSON.stringify(m); } });
+      const cur = ++LOADN;
+      const L = await loadAll();
+      if (cur !== LOADN || !me || me.email !== u.email) return;   // خرج الطالب أو أعاد المحاولة أثناء الانتظار
+      const SL = L.SL;
       SUBJ = SL.filter((x) => MS[x.key]);
       let want = ''; try { want = localStorage.getItem(SUBK) || ''; } catch (e) {}
       CURS = MS[want] ? want : (SUBJ[0] ? SUBJ[0].key : '');
       M = MS[CURS] || null; applyTheme();
-      if (!unwatch) { const us = SUBJ.map((x) => watchManifest((nm) => onManifest(x.key, nm), x.doc)); unwatch = () => us.forEach((f) => f && f()); }
+      if (!unwatch && SUBJ.length) { const us = SUBJ.map((x) => watchManifest((nm) => onManifest(x.key, nm), x.doc)); unwatch = () => us.forEach((f) => f && f()); }
       if (!M || !M.chapters || !M.chapters.length) {
         renderUser();
+        if (L.err) {   // لم نستطع القراءة: نقول السبب، ولا نقول إن المحتوى غير موجود
+          const c = String(L.err.code || L.err.name || 'error');
+          return gError(/resource-exhausted|^429/.test(c) ? 'الموقع مزدحم الآن. حسابك مقبول وتقدّمك محفوظ، حاول بعد قليل.' : /permission-denied|unauthenticated/.test(c) ? 'لم يقبل الخادم هذا الجهاز الآن. اضغط «حاول مرة أخرى»، وإن تكرر فأرسل صورة هذه الشاشة للمشرف.' : 'تعذّر تحميل المحتوى: الاتصال بالإنترنت ضعيف أو متقطع. حسابك مقبول وتقدّمك محفوظ.',
+            '<p class="small lat" dir="ltr">' + esc(c + ' · ' + String(L.err.message || '').slice(0, 90)) + ' · v' + APP_V + '</p>');
+        }
         return gError(isAdmin ? 'لم يُرفع المحتوى بعد. افتح صفحة الإدارة وارفع ملفات المحتوى.' : 'المحتوى غير متاح حالياً، حاول لاحقاً.',
           isAdmin ? acts('<a class="btn pri" href="admin.html?y=' + YEAR + '">صفحة الإدارة (' + YEAR_AR + ')</a><a class="btn" href="?y=' + OTHER_Y + '">' + OTHER_AR + '</a>') : otherYearNote());
       }
@@ -1078,7 +1102,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=154').then((m) => m.mountAI({
+  import('./ai.js?v=155').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)

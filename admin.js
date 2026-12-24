@@ -2,8 +2,8 @@
 import {
   watchUser, signIn, signOutUser, isAdminUser, listRequests, listAllowed,
   approve, reject, removeAllowed, addAllowed, authAgeHours, uploadImage, uploadManifest, listProgress, loadManifest, listDevices, resetDevices, loadSubjects, saveSubjects, DEFAULT_SUBJECTS, configMissing, YEAR, YEAR_AR, listReports, setReportStatus, delReport, getImage
-} from './firebase.js?v=154';
-import { mountEditor } from './editor.js?v=154';
+} from './firebase.js?v=155';
+import { mountEditor } from './editor.js?v=155';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const box = $('#box');
@@ -243,7 +243,7 @@ async function upload(files) {
   txt.textContent = 'جارٍ حفظ الفهرس…';
   const sub = manifest.subject && manifest.subject.key && manifest.subject.key !== 'gen' ? manifest.subject : null;
   const docId = sub ? 'manifest_' + sub.key : 'manifest';
-  let cur = null; try { cur = await loadManifest(docId); } catch (e) {}
+  let cur = null; try { cur = await loadManifest(docId); } catch (e) { throw new Error('تعذّرت قراءة الفهرس الحالي (الاتصال ضعيف). لم يتغيّر شيء. أعد الضغط على «رفع المحتوى».'); }
   if (cur) keepEdits(manifest, cur);
   if (cur && cur.chapters && !manifest.addOnly) {   // حماية: رفع كامل سيحذف دروساً موجودة على الخادم ليست في الملف
     const lost = cur.chapters.filter((oc) => !manifest.chapters.some((nc) => nc.id === oc.id));
@@ -267,7 +267,7 @@ async function upload(files) {
   try { const back = await loadManifest(docId); verified = !!back && back.build === manifest.build && manifest.chapters.every((c) => { const b = back.chapters.find((x) => x.id === c.id); return b && (b.textBase || b.text) === (c.textBase || c.text); }); } catch (e) {}
   if (!verified) throw new Error('حُفظ الفهرس لكن التحقق من الخادم فشل. أعد الضغط على «رفع المحتوى».');
   if (sub && !manifest.addOnly) {   // سجل المواد: الكيمياء العامة + هذه المادة
-    let L = []; try { L = await loadSubjects(); } catch (e) { L = DEFAULT_SUBJECTS.slice(); }
+    let L = []; try { L = await loadSubjects(); } catch (e) { throw new Error('رُفع المحتوى، لكن تعذّرت قراءة قائمة المواد (الاتصال ضعيف). لم نغيّر القائمة حتى لا تختفي مواد. أعد الضغط على «رفع المحتوى».'); }
     if (YEAR === 1 && !L.some((x) => x.key === 'gen')) L.unshift(DEFAULT_SUBJECTS[0]);
     const e = { key: sub.key, doc: docId, en: sub.en || sub.key, ar: sub.ar || sub.key };
     const i = L.findIndex((x) => x.key === sub.key); if (i >= 0) L[i] = e; else L.push(e);

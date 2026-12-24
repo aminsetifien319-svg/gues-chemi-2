@@ -4,11 +4,11 @@ import {
   initializeAuth, browserPopupRedirectResolver, browserLocalPersistence, indexedDBLocalPersistence, browserSessionPersistence, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signInWithCredential, signOut
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {
-  initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, CACHE_SIZE_UNLIMITED,
+  waitForPendingWrites, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, CACHE_SIZE_UNLIMITED,
   doc, getDoc, getDocFromCache, getDocFromServer, onSnapshot, getDocs, setDoc, deleteDoc, collection, serverTimestamp, writeBatch, query, orderBy, limit
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { getToken as acToken, initializeAppCheck, ReCaptchaEnterpriseProvider, ReCaptchaV3Provider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js';
-import * as CFG from './firebase-config.js?v=155';
+import * as CFG from './firebase-config.js?v=156';
 const firebaseConfig = CFG.firebaseConfig;
 
 export const configMissing = !firebaseConfig.apiKey || String(firebaseConfig.apiKey).indexOf('PASTE') === 0;
@@ -55,7 +55,7 @@ if (!configMissing) {
   // نخزّن الصور في ذاكرة المتصفح بعد أول تحميل حتى لا تُحمَّل كل مرة (أسرع وأوفر).
   // جهاز تعطّلت عليه ذاكرة Firestore المحلية مرتين: نعمل بذاكرة مؤقتة (دون تخزين على الجهاز)
   let memOnly = false;
-  try { memOnly = localStorage.getItem('gc_fsmem') === '2'; } catch (e) {}
+  try { memOnly = localStorage.getItem('gc_fsmem') === '2' || sessionStorage.getItem('gc_mem1') === '1'; } catch (e) {}
   try {
     if (memOnly) throw new Error('mem');
     // اكتشاف تلقائي للاتصال البديل (long polling) للمتصفحات والشبكات التي تحجب الاتصال المستمر (مثل متصفحات الفلترة).
@@ -88,6 +88,25 @@ export async function fsRecover() {
   location.reload();
   return true;
 }
+/* إصلاح تلقائي: طالب مقبول لم يظهر له المحتوى. لا نمسح الدخول ولا التقدم ولا الملاحظات.
+   المرحلة 1: نحذف ملفات الموقع القديمة من الهاتف ونحمّل آخر نسخة. المرحلة 2: نجدّد ذاكرة Firestore، بعد إرسال كل ما لم يُحفظ. */
+export async function healSite(stage) {
+  try {
+    if (window.caches) for (const k of await caches.keys()) if (k.indexOf('gc-') === 0) await caches.delete(k);
+    if (navigator.serviceWorker) for (const g of await navigator.serviceWorker.getRegistrations()) await g.unregister();
+  } catch (e) {}
+  if (stage >= 2) {
+    let sent = false;
+    try { await timeout(waitForPendingWrites(db), 6000); sent = true; } catch (e) {}
+    try {
+      if (!sent || !indexedDB.databases) sessionStorage.setItem('gc_mem1', '1');   // بقي شيء لم يُرسل: لا نحذف، بل نتجاوز الذاكرة القديمة في هذه الجلسة فقط
+      else await timeout(Promise.all((await indexedDB.databases()).filter((x) => x && /^firestore\//.test(x.name || '')).map((x) => new Promise((ok) => { const q = indexedDB.deleteDatabase(x.name); q.onsuccess = q.onerror = q.onblocked = () => ok(); }))), 5000);
+    } catch (e) {}
+  }
+  freshReload();
+}
+// إعادة تحميل تتجاوز أي نسخة مخزّنة من الصفحة (المتصفح أو GitHub)
+export function freshReload() { location.replace(location.pathname + '?y=' + YEAR + '&r=' + Date.now() + (location.hash || '')); }
 if (typeof window !== 'undefined') {
   const h = (e) => { if (isFsCorrupt(e && (e.reason || e.error || e.message))) fsRecover(); };
   window.addEventListener('unhandledrejection', h);

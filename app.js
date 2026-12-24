@@ -2,14 +2,14 @@
 import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
-  YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport, fsRecover, lastAuthErr, refreshAuth
-} from './firebase.js?v=155';
-import { mountPdf } from './pdfv.js?v=155';
-import { fmt, typeset } from './rich.js?v=155';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=155';
-import './adhkar.js?v=155';
-import './pomodoro.js?v=155';
-import './quranremind.js?v=155';
+  YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport, fsRecover, lastAuthErr, refreshAuth, healSite, freshReload
+} from './firebase.js?v=156';
+import { mountPdf } from './pdfv.js?v=156';
+import { fmt, typeset } from './rich.js?v=156';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=156';
+import './adhkar.js?v=156';
+import './pomodoro.js?v=156';
+import './quranremind.js?v=156';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -270,14 +270,15 @@ window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); inst
 window.addEventListener('appinstalled', () => { installEvt = null; renderUser(); });
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); }); }
 
+try { if (/[?&]r=\d/.test(location.search)) history.replaceState(null, '', location.search.replace(/&r=\d+/, '') + location.hash); } catch (e) {}
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 155;
+const APP_V = 156;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
   if (!j || !(j.v > APP_V)) return;
   let tried = 0; try { tried = +sessionStorage.getItem('gueschemi.upd') || 0; } catch (e) {}
-  if ((boot || !ready || safeNow()) && tried < j.v) { try { sessionStorage.setItem('gueschemi.upd', String(j.v)); } catch (e) {} if (pushTimer) { try { await push(); } catch (e) {} } location.reload(); return; }
+  if ((boot || !ready || safeNow()) && tried < j.v) { try { sessionStorage.setItem('gueschemi.upd', String(j.v)); } catch (e) {} if (pushTimer) { try { await push(); } catch (e) {} } freshReload(); return; }
   updPending = tried < j.v;
   if (!$('#updbar')) document.body.insertAdjacentHTML('beforeend', '<div class="updbar" id="updbar" role="status"><span>نسخة جديدة من الموقع متاحة</span><button type="button" class="btn sm pri" data-act="update">تحديث الآن</button></div>');
 }
@@ -405,6 +406,18 @@ async function swapDevice(oldId) {
    المسار الرئيسي
    ================================================================= */
 let LOADN = 0;
+// لم يظهر المحتوى لطالب مقبول: نصلح الموقع على هاتفه وحدنا (مرحلتان كل نصف ساعة على الأكثر)، دون أن يفعل شيئاً
+async function heal(err) {
+  const c = String((err && (err.code || err.message)) || '');
+  if (isAdmin || ready || navigator.onLine === false || /resource-exhausted|^429/.test(c)) return false;
+  let h = null; try { h = JSON.parse(localStorage.getItem('gc_heal') || 'null'); } catch (e) {}
+  if (!h || now() - h.t > 18e5) h = { s: 0, t: now() };
+  if (h.s >= 2) return false;
+  try { const v = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (!v.ok) return false; } catch (e) { return false; }   // لا إنترنت فعلاً: لا نمسح شيئاً
+  h.s++; try { localStorage.setItem('gc_heal', JSON.stringify(h)); if (!localStorage.getItem('gc_heal')) return false; } catch (e) { return false; }
+  gate('<h1>لحظة…</h1><p>نجدّد الموقع على هذا الجهاز وحده. لا تغلق الصفحة. دخولك وتقدّمك محفوظان.</p>');
+  await healSite(h.s); return true;
+}
 // المواد وفهارسها: نعيد المحاولة وحدنا عند فشل القراءة، ونحتفظ بالسبب الحقيقي
 async function loadAll() {
   let SL = null, err = null; MS = {}; MJS = {};
@@ -454,20 +467,22 @@ async function onUser(u) {
       if (!unwatch && SUBJ.length) { const us = SUBJ.map((x) => watchManifest((nm) => onManifest(x.key, nm), x.doc)); unwatch = () => us.forEach((f) => f && f()); }
       if (!M || !M.chapters || !M.chapters.length) {
         renderUser();
+        if (await heal(L.err)) return;
         if (L.err) {   // لم نستطع القراءة: نقول السبب، ولا نقول إن المحتوى غير موجود
           const c = String(L.err.code || L.err.name || 'error');
           return gError(/resource-exhausted|^429/.test(c) ? 'الموقع مزدحم الآن. حسابك مقبول وتقدّمك محفوظ، حاول بعد قليل.' : /permission-denied|unauthenticated/.test(c) ? 'لم يقبل الخادم هذا الجهاز الآن. اضغط «حاول مرة أخرى»، وإن تكرر فأرسل صورة هذه الشاشة للمشرف.' : 'تعذّر تحميل المحتوى: الاتصال بالإنترنت ضعيف أو متقطع. حسابك مقبول وتقدّمك محفوظ.',
             '<p class="small lat" dir="ltr">' + esc(c + ' · ' + String(L.err.message || '').slice(0, 90)) + ' · v' + APP_V + '</p>');
         }
         return gError(isAdmin ? 'لم يُرفع المحتوى بعد. افتح صفحة الإدارة وارفع ملفات المحتوى.' : 'المحتوى غير متاح حالياً، حاول لاحقاً.',
-          isAdmin ? acts('<a class="btn pri" href="admin.html?y=' + YEAR + '">صفحة الإدارة (' + YEAR_AR + ')</a><a class="btn" href="?y=' + OTHER_Y + '">' + OTHER_AR + '</a>') : otherYearNote());
+          isAdmin ? acts('<a class="btn pri" href="admin.html?y=' + YEAR + '">صفحة الإدارة (' + YEAR_AR + ')</a><a class="btn" href="?y=' + OTHER_Y + '">' + OTHER_AR + '</a>') : otherYearNote() + '<p class="small lat" dir="ltr">empty ' + SL.length + ' · y' + YEAR + ' · v' + APP_V + '</p>');
       }
+      try { localStorage.removeItem('gc_heal'); } catch (e) {}
       let remote = null;
       try { const j = await loadProgress(u.email); remote = j ? upgrade(JSON.parse(j)) : null; cloud = 'on'; } catch (e) { cloud = 'off'; }
       start(remote);
     } else if (acc === 'pending') gPending(u);
     else gRequest(u);
-  } catch (err) { gError(friendly(err)); }
+  } catch (err) { if (!(await heal(err))) gError(friendly(err)); }
 }
 
 function start(remote) {
@@ -544,7 +559,7 @@ function router() {
   const r = parse();
   if (r.v !== 'deck') FS = null;
   if (r.v === 'subj') { setSubject(r.key); location.replace('#/'); return; }
-  if (updPending && safeNow()) { updPending = false; if (pushTimer) push(); location.reload(); return; }
+  if (updPending && safeNow()) { updPending = false; if (pushTimer) push(); freshReload(); return; }
   if (pendingM && safeNow()) { const pm = pendingM; pendingM = null; applyManifest(pm.key, pm.nm); return; }
   CUR = null; renderId++;
   if (PDFV) { try { PDFV(); } catch (e) {} PDFV = null; }
@@ -1102,7 +1117,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=155').then((m) => m.mountAI({
+  import('./ai.js?v=156').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)
@@ -1904,7 +1919,7 @@ document.addEventListener('click', async (e) => {
     else if (act === 'dl') { const ch = [].concat(...Object.values(MS || {}).map((m) => m.chapters || [])).find((c) => String(c.id) === a.dataset.ch) || (M && M.chapters.find((c) => String(c.id) === a.dataset.ch)); if (ch) downloadCh(ch, a); }
     else if (act === 'swapdev') { if (confirm('استبدال هذا الجهاز بالجهاز الحالي؟ لن تتمكن من استبدال آخر قبل ' + SWAP_DAYS + ' يوماً.')) swapDevice(a.dataset.id); }
     else if (act === 'aiq') { if (window.__gcAsk) window.__gcAsk(null, 'اشرح لي هذا السؤال: ما المطلوب، ولماذا كل اقتراح صحيح أو خاطئ، اعتماداً على الدرس.'); }
-    else if (act === 'update') { a.disabled = true; try { if (pushTimer) await push(); } catch (e2) {} location.reload(); }
+    else if (act === 'update') { a.disabled = true; try { if (pushTimer) await push(); } catch (e2) {} freshReload(); }
     else if (act === 'install' && installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch (e2) {} installEvt = null; renderUser(); }
     return;
   }

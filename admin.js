@@ -326,7 +326,7 @@ async function uploadBank(files) {
   for (const f of files) {
     const j = await readJson(f);
     if (!j || !j.bank || !j.subject || !Array.isArray(j.exams) || !j.exams.length) throw new Error('لم أتعرّف على الملف ' + f.name + '.');
-    j.exams.forEach((e) => { if (!e.id || !Array.isArray(e.q) || !e.q.length || e.q.some((q) => !q.t || !Array.isArray(q.o) || !q.a)) throw new Error('موضوع ناقص في ' + f.name + ': ' + (e.id || '?')); });
+    j.exams.forEach((e) => { if (!e.id || !Array.isArray(e.q) || !e.q.length || e.q.some((q) => !q.t || !Array.isArray(q.o) || (!q.a && !q.x))) throw new Error('موضوع ناقص في ' + f.name + ': ' + (e.id || '?')); });
     const docId = 'manifest_' + j.subject;
     txt.textContent = 'جارٍ قراءة فهرس المادة…'; up.hidden = false; bar.style.width = '30%';
     let cur = null; try { cur = await loadManifest(docId); } catch (e) { throw new Error('تعذّرت قراءة فهرس المادة (الاتصال ضعيف). لم يتغيّر شيء. أعد المحاولة.'); }

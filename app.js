@@ -3,14 +3,14 @@ import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
   YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport, fsRecover, lastAuthErr, refreshAuth, healSite, freshReload
-} from './firebase.js?v=168';
-import { mountPdf } from './pdfv.js?v=168';
-import { fmt, typeset } from './rich.js?v=168';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=168';
-import './adhkar.js?v=168';
-import './pomodoro.js?v=168';
-import './quranremind.js?v=168';
-import { startTour, tourActive, TOUR_V, savedStep, guideHTML } from './guide.js?v=168';
+} from './firebase.js?v=169';
+import { mountPdf } from './pdfv.js?v=169';
+import { fmt, typeset } from './rich.js?v=169';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=169';
+import './adhkar.js?v=169';
+import './pomodoro.js?v=169';
+import './quranremind.js?v=169';
+import { startTour, tourActive, TOUR_V, savedStep, guideHTML } from './guide.js?v=169';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -279,7 +279,7 @@ if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navi
 
 try { if (/[?&]r=\d/.test(location.search)) history.replaceState(null, '', location.search.replace(/&r=\d+/, '') + location.hash); } catch (e) {}
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 168;
+const APP_V = 169;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -644,6 +644,7 @@ const TG = {
   firstPage: () => { const c = TG.firstCh(), F = FLOW[c.id]; return '#/c/' + c.id + '/p/' + (F[1] || F[0]).n; },
   firstQuiz: () => { const c = TG.firstCh(), set = c.qcm.find((x) => x.key === 'official') || c.qcm[0]; return set ? '#/c/' + c.id + '/q/' + set.key + '/1' : '#/c/' + c.id; },
   pdfHref: () => { const c = TG.firstCh(); return c.pdf && c.pdf.length ? '#/c/' + c.id + '/pdf' : sumCh() ? '#/summary' : null; },
+  vidCh: () => { const C = (M && M.cvid) || {}; const c = M.chapters.find((x) => (C[x.id] || []).some((v) => v && (YTV.test(v.yt || '') || DRV.test(v.id || '')))); return c ? '#/c/' + c.id : null; },
   hasBank: () => bankAll().length > 0, hasSummary: () => !!sumCh(), hasTp: () => M.chapters.some((c) => c.part === 'tp'),
   nSubj: () => SUBJ.length, otherYear: () => !!OTHER_OK,
   openSide: () => { if ($('#menuBtn') && $('#menuBtn').offsetParent && !SIDE.classList.contains('show')) openSide(); },
@@ -1189,7 +1190,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=168').then((m) => m.mountAI({
+  import('./ai.js?v=169').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)

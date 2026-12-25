@@ -3,13 +3,13 @@ import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
   YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport, fsRecover, lastAuthErr, refreshAuth, healSite, freshReload
-} from './firebase.js?v=161';
-import { mountPdf } from './pdfv.js?v=161';
-import { fmt, typeset } from './rich.js?v=161';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=161';
-import './adhkar.js?v=161';
-import './pomodoro.js?v=161';
-import './quranremind.js?v=161';
+} from './firebase.js?v=162';
+import { mountPdf } from './pdfv.js?v=162';
+import { fmt, typeset } from './rich.js?v=162';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=162';
+import './adhkar.js?v=162';
+import './pomodoro.js?v=162';
+import './quranremind.js?v=162';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -65,11 +65,11 @@ function setSubject(key) {
   const sm = $('.brand small'); if (sm) sm.textContent = subj().en + ' · ' + YEAR_EN + ' Pharmacy';
   M.chapters.forEach((ch) => { chText(ch).catch(() => {}); chFlash(ch).catch(() => {}); });
 }
-function blank() { return { v: 4, r: {}, a: {}, f: {}, sr: {}, fc: {}, last: '', lastT: 0, exam: null, hist: [] }; }
+function blank() { return { v: 4, r: {}, a: {}, f: {}, sr: {}, fc: {}, last: '', lastT: 0, exam: null, hist: [], bk: { run: null, h: [] } }; }
 function upgrade(p) {
   if (!p || typeof p !== 'object') return blank();
   const out = blank();
-  if (p.v >= 3) return Object.assign(out, p, { v: 4, r: p.r || {}, a: p.a || {}, f: p.f || {}, sr: p.sr || {}, fc: p.fc || {}, hist: p.hist || [] });
+  if (p.v >= 3) return Object.assign(out, p, { v: 4, r: p.r || {}, a: p.a || {}, f: p.f || {}, sr: p.sr || {}, fc: p.fc || {}, hist: p.hist || [], bk: p.bk && typeof p.bk === 'object' ? { run: p.bk.run || null, h: Array.isArray(p.bk.h) ? p.bk.h : [] } : { run: null, h: [] } });
   out.r = p.r || {}; out.last = p.last || '';
   Object.keys(p.q || {}).forEach((s) => Object.keys(p.q[s] || {}).forEach((n) => { const x = p.q[s][n]; if (x && x.s) out.a[s + n] = { s: x.s, ok: !!x.ok, t: 1 }; }));
   return out;
@@ -95,6 +95,10 @@ function merge(a, b) {
   o.hist = Object.keys(H).map((k) => H[k]).sort((x, y) => y.end - x.end).slice(0, 20);
   const E = [a.exam, b.exam].filter(Boolean).sort((x, y) => (y.t || y.start) - (x.t || x.start))[0] || null;
   o.exam = E && !H[E.id] ? E : null;
+  const ba = a.bk || {}, bb = b.bk || {}, BH = {};   // بنك الامتحانات: كل المحاولات من الجهازين + الامتحان الجاري الأحدث
+  (ba.h || []).concat(bb.h || []).forEach((h) => { if (h && h.aid) BH[h.aid] = h; });
+  const BR = [ba.run, bb.run].filter(Boolean).sort((x, y) => (y.t || y.start) - (x.t || x.start))[0] || null;
+  o.bk = { h: Object.keys(BH).map((k) => BH[k]).sort((x, y) => y.end - x.end).slice(0, 60), run: BR && !BH[BR.aid] ? BR : null };
   return o;
 }
 // بعد إعادة ترقيم مادة (أسئلة/صفحات جديدة أُدخلت بين القديمة): ننقل تقدّم الطالب إلى الأرقام الجديدة، مرة واحدة لكل نسخة (علامة في prog.r)
@@ -273,7 +277,7 @@ if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navi
 
 try { if (/[?&]r=\d/.test(location.search)) history.replaceState(null, '', location.search.replace(/&r=\d+/, '') + location.hash); } catch (e) {}
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 161;
+const APP_V = 162;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -288,6 +292,7 @@ let updPending = false, pendingM = null, unwatch = null;
 function safeNow() {
   if (!ready) return true;
   if (prog && prog.exam) return false;
+  if (prog && prog.bk && prog.bk.run) return false;
   if (Object.keys(quizSel).some((k) => quizSel[k] && quizSel[k].length)) return false;
   if (FS && parse().v === 'deck' && FS.i > 0 && FS.i < FS.list.length) return false;
   const a = document.activeElement; if (a && /input|textarea|select/i.test(a.tagName || '')) return false;
@@ -562,6 +567,13 @@ function parse() {
   if (h[0] === 'today') return { v: 'review', src: 'today', i: n(h[1]) - 1 };
   if (h[0] === 'cards') { const ch = h[1] && allCh().find((c) => String(c.id) === h[1]); if (ch && ch.sub !== CURS) setSubject(ch.sub); return ch ? { v: 'deck', ch: ch, all: h[2] === 'all' } : { v: 'cards' }; }
   if (h[0] === 'review' && h[1]) return { v: 'review', src: h[1], i: n(h[2]) - 1 };
+  if (h[0] === 'bank') {
+    const e = h[1] && bankBy(h[1]);
+    if (!e) return { v: 'bank' };
+    if (h[2] === 'go') return { v: 'bankgo', e: e, tab: h[3] || '' };
+    if (h[2] === 'r' && h[3]) return { v: 'bankr', e: e, aid: h[3] };
+    return { v: 'bankx', e: e };
+  }
   if (h[0] === 'exam') {
     if (h[1] === 'q') return { v: 'examq', i: n(h[2]) - 1 };
     if (h[1] === 'r' && h[2]) return h[3] ? { v: 'examrq', id: h[2], i: n(h[3]) - 1 } : { v: 'examr', id: h[2] };
@@ -607,6 +619,10 @@ function router() {
   else if (r.v === 'cards') cardsHome();
   else if (r.v === 'deck') deck(r.ch, r.all);
   else if (r.v === 'quran') quranPage(r);
+  else if (r.v === 'bank') bankHome();
+  else if (r.v === 'bankx') bankIntro(r.e);
+  else if (r.v === 'bankgo') bankRun(r.e, r.tab);
+  else if (r.v === 'bankr') bankResult(r.e, r.aid);
   else if (r.v === 'exam') examHome();
   else if (r.v === 'examq') examQ(r.i);
   else if (r.v === 'examr') examResult(r.id);
@@ -634,6 +650,7 @@ function side(r) {
     '<p class="sh">أدوات المراجعة</p>' +
     '<a class="sl' + (r.v === 'review' && r.src === 'today' ? ' on' : '') + '" href="#/today"><i class="ico">↻</i>مراجعة اليوم' + (nd ? '<em class="lat live">' + nd + '</em>' : '') + '</a>' +
     '<a class="sl' + (r.v === 'cards' || r.v === 'deck' ? ' on' : '') + '" href="#/cards"><i class="ico">❐</i>بطاقات المراجعة' + (fcDueAll() ? '<em class="lat live">' + fcDueAll() + '</em>' : '') + '</a>' +
+    (bankAll().length ? '<a class="sl' + (/^bank/.test(r.v) ? ' on' : '') + '" href="#/bank"><i class="ico">🗂</i>بنك الامتحانات' + (prog.bk && prog.bk.run ? '<em class="lat live" data-bktimer>' + fmtT(bkLeft()) + '</em>' : '') + '</a>' : '') +
     '<a class="sl' + (/^exam/.test(r.v) ? ' on' : '') + '" href="#/exam"><i class="ico">⏱</i>امتحان تجريبي' + ex + '</a>' +
     '<a class="sl' + (r.v === 'mine' ? ' on' : '') + '" href="#/mine"><i class="ico">📌</i>مراجعتي (ملاحظاتي)</a>' +
     '<a class="sl' + (r.v === 'mistakes' || (r.v === 'review' && r.src.indexOf('wrong') === 0) ? ' on' : '') + '" href="#/mistakes"><i class="ico">✗</i>أخطائي' + (nw ? '<em class="lat bad">' + nw + '</em>' : '') + '</a>' +
@@ -953,6 +970,7 @@ function home() {
     '<a class="tool quran" href="#/quran"><i>☪</i><b>المصحف</b><small>بالتفسير وأحكام التجويد</small></a>' +
     '<a class="tool today" href="#/today"><i>↻</i><b>مراجعة اليوم</b><small>' + (nd ? '<span class="lat">' + nd + '</span> سؤالاً حان موعد مراجعته' : 'لا شيء اليوم، أحسنت') + '</small></a>' +
     '<a class="tool exam" href="#/exam"><i>⏱</i><b>' + (prog.exam ? 'امتحان جارٍ' : 'امتحان تجريبي') + '</b><small>' + (prog.exam ? 'الوقت المتبقي <span class="lat" data-timer>' + fmtT(examLeft()) + '</span>' : lastEx ? 'آخر نتيجة: <span class="lat">' + lastEx.ok + '/' + lastEx.n + '</span> (' + pct(lastEx.ok, lastEx.n) + '%)' : '20 إلى 100 سؤال بالوقت الذي تختاره') + '</small></a>' +
+    (bankAll().length ? '<a class="tool bank" href="#/bank"><i>🗂</i><b>بنك الامتحانات</b><small>' + (prog.bk && prog.bk.run ? 'امتحان جارٍ · <span class="lat" data-bktimer>' + fmtT(bkLeft()) + '</span>' : 'المواضيع الرسمية بوقتها وورقة إجابة حقيقية') + '</small></a>' : '') +
     '<a class="tool wrong" href="#/mistakes"><i>✗</i><b>أخطائي</b><small>' + (nw ? '<span class="lat">' + nw + '</span> سؤالاً تحتاج مراجعة' : 'لا أخطاء الآن') + '</small></a>' +
     '<a class="tool fav" href="#/fav"><i>★</i><b>المفضلة</b><small>' + (nf ? '<span class="lat">' + nf + '</span> عنصراً محفوظاً' : 'احفظ أي درس أو سؤال بالنجمة') + '</small></a>' +
     '<a class="tool cards" href="#/cards"><i>❐</i><b>بطاقات المراجعة</b><small>' + (fcDueAll() ? '<span class="lat">' + fcDueAll() + '</span> بطاقة حان موعدها' : 'التعاريف والقوانين في بطاقات سريعة') + '</small></a>' +
@@ -1143,7 +1161,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=161').then((m) => m.mountAI({
+  import('./ai.js?v=162').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)
@@ -1671,7 +1689,13 @@ function examLeft() {
 function fmtT(s) { s = Math.max(0, s | 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); }
 function fmtDur(sec) { const h = Math.floor(sec / 3600), m = Math.round(sec % 3600 / 60); return (h ? h + ' سا ' : '') + (m ? m + ' د' : (h ? '' : '0 د')); }
 function onTick() {
-  if (!ready || !prog.exam) return;
+  if (!ready) return;
+  if (prog.bk && prog.bk.run) {
+    const bl = bkLeft();
+    $$('[data-bktimer]').forEach((el) => { el.textContent = fmtT(bl); el.classList.toggle('warn', bl <= 300); });
+    if (bl <= 0) bankSubmit(true);
+  }
+  if (!prog.exam) return;
   const left = examLeft();
   $$('[data-timer]').forEach((el) => { el.textContent = fmtT(left); el.classList.toggle('warn', left <= (prog.exam.mode === 'q' ? 10 : 300)); });
   const live = $('.sl em.live'); if (live && $('.sl[href="#/exam"] em.live')) $('.sl[href="#/exam"] em.live').textContent = fmtT(left);
@@ -1849,6 +1873,191 @@ function examReview(id, i) {
       '<header class="qhead"><div><p class="kick">MOCK EXAM · REVIEW</p><h1>تصحيح الامتحان</h1></div><div class="qscore"><span class="okc">صحيح <b class="lat">' + h.ok + '/' + h.n + '</b></span></div></header>'
   });
 }
+
+/* =================================================================
+   بنك الامتحانات: مواضيع رسمية كاملة بوقتها الرسمي وورقة إجابة كالحقيقية
+   ================================================================= */
+const BKL = ['A', 'B', 'C', 'D', 'E'];
+// قاعدة التنقيط (barème 1 point / question)
+const BK_RULE_DEF = 'p1';
+const BK_RULES = {
+  aon: 'السؤال صحيح فقط إذا وضعت العلامة على كل الإجابات الصحيحة ولا شيء غيرها (1 أو 0).',
+  p1: 'Système partiel: إن وضعت علامة على اقتراح خاطئ واحد يُلغى السؤال (0). وإلا يُحسب كل اقتراح متوافق مع التصحيح 0,2 (المؤشَّر الصحيح + غير المؤشَّر الخاطئ). سؤال بلا إجابة = 0.',
+  p2: 'Système partiel: كل اقتراح متوافق مع التصحيح +0,2 وكل اقتراح مخالف −0,2، ولا تنزل نقطة السؤال عن 0. سؤال بلا إجابة = 0.',
+  p3: 'Système partiel: إن وضعت علامة على اقتراح خاطئ يُلغى السؤال (0). وإلا تأخذ جزءاً من النقطة بعدد الإجابات الصحيحة التي اخترتها.'
+};
+function bankAll() {
+  const L = [];
+  SUBJ.forEach((sj) => { const m = MS[sj.key]; ((m && m.bank) || []).forEach((e) => { if (e && e.id && e.q && e.q.length) L.push(Object.assign({ sk: sj.key, sAr: sj.ar, sEn: sj.en }, e)); }); });
+  return L;
+}
+const bankBy = (id) => bankAll().find((e) => e.id === id);
+function bkS() { if (!prog.bk || typeof prog.bk !== 'object') prog.bk = { run: null, h: [] }; if (!Array.isArray(prog.bk.h)) prog.bk.h = []; return prog.bk; }
+function bkLeft() { const r = bkS().run; return r ? Math.max(0, Math.round((r.start + r.dur * 1000 - now()) / 1000)) : 0; }
+const bkTx = (s) => esc(s).replace(/_([^_]+)_/g, '<i>$1</i>').replace(/\^([^^]+)\^/g, '<sup>$1</sup>');
+const bkSort = (s) => BKL.filter((L) => String(s || '').indexOf(L) >= 0).join('');
+// نقطة سؤال واحد من 1
+function bkQ(rule, key, s) {
+  s = bkSort(s); key = bkSort(key);
+  if (!s) return 0;
+  const good = s.split('').filter((L) => key.indexOf(L) >= 0).length, bad = s.length - good;
+  if (rule === 'aon') return s === key ? 1 : 0;
+  const conc = BKL.filter((L) => (s.indexOf(L) >= 0) === (key.indexOf(L) >= 0)).length;
+  if (rule === 'p2') return Math.max(0, (conc - (5 - conc)) / 5);
+  if (bad) return 0;
+  if (rule === 'p3') return good / key.length;
+  return conc / 5;
+}
+function bkScore(e, g) {
+  const rule = e.rule || BK_RULE_DEF; let pts = 0, full = 0, ans = 0;
+  const per = e.q.map((q, i) => { const s = bkSort(g[i + 1]), p = bkQ(rule, q.a, s); pts += p; if (s) ans++; if (s && s === bkSort(q.a)) full++; return p; });
+  const note = Math.round(20 * pts / e.q.length * 100) / 100;
+  return { note: note, pts: pts, per: per, full: full, ans: ans, rule: rule };
+}
+const fmtN = (x) => (Math.round(x * 100) / 100).toFixed(2).replace('.', ',');
+const bkName = (e) => e.kind + ' · ' + e.year;
+function bkSub(e) { return (e.variant ? 'Variante ' + e.variant + ' · ' : '') + e.q.length + ' QCM · ' + e.dur + ' min · ' + e.date; }
+
+/* ---------- القائمة ---------- */
+function bankHome() {
+  const L = bankAll(), st = bkS(), run = st.run && bankBy(st.run.id);
+  const groups = {}; L.forEach((e) => { (groups[e.sk] = groups[e.sk] || []).push(e); });
+  const card = (e) => {
+    const H = st.h.filter((h) => h.id === e.id), best = H.reduce((m, h) => Math.max(m, h.note), -1);
+    return '<a class="bkcard card" href="#/bank/' + e.id + '"><span class="bkk lat">' + esc(e.kind) + '</span><span class="bkt"><b class="lat">' + esc(e.year) + '</b><small class="lat">' + esc(bkSub(e)) + '</small></span>' +
+      '<span class="bks">' + (run && st.run.id === e.id ? '<em class="lat live">' + fmtT(bkLeft()) + '</em>' : H.length ? '<b class="lat">' + fmtN(best) + '</b><small>أفضل نقطة · ' + H.length + ' محاولة</small>' : '<small>لم تجربه بعد</small>') + '</span></a>';
+  };
+  VIEW.innerHTML = '<div class="wrap narrow">' + crumbs([['بنك الامتحانات']]) +
+    '<header class="phead"><h1>بنك الامتحانات</h1><p>المواضيع الرسمية كما جاءت في الامتحان، بنفس الترتيب والوقت الرسمي، وورقة إجابة مثل الحقيقية. لا يظهر التصحيح إلا بعد التسليم، ثم تأخذ نقطتك على 20 حسب التصحيح الرسمي (Corrigé type).</p></header>' +
+    (run ? '<div class="exnow card"><div><p class="kick">امتحان جارٍ</p><b>' + esc(run.sAr) + ' · <span class="lat">' + esc(bkName(run)) + '</span></b><span class="timer lat" data-bktimer>' + fmtT(bkLeft()) + '</span></div><p class="acts"><a class="btn pri" href="#/bank/' + run.id + '/go">تابع الامتحان ←</a></p></div>' : '') +
+    (L.length ? Object.keys(groups).map((k) => '<h2 class="h2">' + esc(groups[k][0].sAr) + ' <small class="lat">' + esc(groups[k][0].sEn) + '</small></h2><div class="bklist">' + groups[k].map(card).join('') + '</div>').join('')
+      : '<div class="empty card"><b>لا توجد مواضيع بعد</b><p>ستظهر هنا مواضيع الامتحانات عند إضافتها.</p></div>') + '</div>';
+}
+
+/* ---------- صفحة الموضوع قبل البدء ---------- */
+function bankIntro(e) {
+  const st = bkS(), H = st.h.filter((h) => h.id === e.id);
+  if (st.run && st.run.id === e.id) { go('#/bank/' + e.id + '/go'); return; }
+  const other = st.run && bankBy(st.run.id);
+  VIEW.innerHTML = '<div class="wrap narrow">' + crumbs([['بنك الامتحانات', '#/bank'], [esc(bkName(e))]]) +
+    '<header class="phead"><p class="kick lat">' + esc(e.sEn) + '</p><h1>' + esc(e.sAr) + ' · <span class="lat">' + esc(bkName(e)) + '</span></h1><p class="lat">' + esc(bkSub(e)) + '</p></header>' +
+    '<div class="card bkrules"><h3>كيف يجري الامتحان؟</h3><ul>' +
+    '<li>الوقت الرسمي: <b class="lat">' + e.dur + ' min</b>. يبدأ العدّ عند الضغط على «ابدأ»، ولا يتوقف إن خرجت من الصفحة. عند انتهاء الوقت تُسلَّم الورقة وحدها.</li>' +
+    '<li><b>الموضوع</b>: نفس الأسئلة بنفس الترتيب. اضغط على حرف الاقتراح لتضع حوله دائرة بقلم الرصاص (مسودة، تغيّرها كما تشاء، ولا تُحسب).</li>' +
+    '<li><b>ورقة الإجابة</b>: هي التي تُصحَّح. اضغط على المربع لتضع فيه علامة ✱ بالحبر. كما في الامتحان: <b>لا يمكن المسح</b>. إن أخطأت اطلب «ورقة جديدة» فارغة وانقل إجاباتك من جديد.</li>' +
+    '<li>لا يظهر التصحيح إلا بعد التسليم. التنقيط: نقطة لكل سؤال. ' + esc(BK_RULES[e.rule || BK_RULE_DEF]) + '</li></ul>' +
+    (other ? '<p class="err">عندك امتحان آخر جارٍ (' + esc(other.sAr) + ' · <span class="lat">' + esc(bkName(other)) + '</span>). سلّمه أولاً.</p><p class="acts"><a class="btn pri" href="#/bank/' + other.id + '/go">تابع الامتحان الجاري ←</a></p>'
+      : '<p class="acts"><button type="button" class="btn pri big" data-bk="start" data-id="' + e.id + '">ابدأ الامتحان ⏱ <span class="lat">' + e.dur + ' min</span></button></p>') + '</div>' +
+    (H.length ? '<h2 class="h2">محاولاتك السابقة</h2><div class="hist card">' + H.map((h) => '<a class="hrow" href="#/bank/' + e.id + '/r/' + h.aid + '"><span class="lat">' + new Date(h.end).toLocaleDateString('fr-DZ') + '</span><span>' + (h.auto ? 'انتهى الوقت' : 'سُلّمت') + ' · ' + fmtT(h.used) + '</span><b class="lat">' + fmtN(h.note) + ' / 20</b></a>').join('') + '</div>' : '') + '</div>';
+}
+function bankStart(id) {
+  const e = bankBy(id), st = bkS(); if (!e || st.run) return;
+  st.run = { id: id, aid: 'b' + now().toString(36), start: now(), t: now(), dur: e.dur * 60, g: {}, d: {}, sheet: 1 };
+  save(true); go('#/bank/' + id + '/go');
+}
+
+/* ---------- الورقة ---------- */
+function bkPaper(e, r) {
+  const L = e.look === 'o', D = r ? r.d || {} : {};
+  const hd = L
+    ? '<div class="bph o"><div class="bpl"><span>' + bkTx(e.head[0]) + '</span><span>' + bkTx((e.hr || [])[0] || '') + '</span></div><div class="bpl"><span>' + bkTx(e.head[1] || '') + '</span><span>' + bkTx((e.hr || [])[1] || '') + '</span></div><h2>' + bkTx(e.title) + '</h2><div class="bpi"><b>' + bkTx(e.instr) + '</b><b>' + bkTx(e.var || '') + '</b></div></div>'
+    : '<div class="bph a">' + e.head.map((x) => '<b>' + bkTx(x) + '</b>').join('') + '<h2>' + bkTx(e.title) + '</h2>' + (e.time ? '<b class="bptime">' + bkTx(e.time) + '</b>' : '') + '<div class="bpi"><b>' + bkTx(e.instr) + '</b><b>' + bkTx(e.var || '') + '</b></div></div>';
+  const opt = (i, j) => { const q = e.q[i], l = 'abcde'[j], on = String(D[i + 1] || '').indexOf(BKL[j]) >= 0; return '<p class="bpo' + (on ? ' dr' : '') + '"' + (r ? ' data-bk="draft" data-q="' + (i + 1) + '" data-l="' + BKL[j] + '"' : '') + '><span class="bpl2">' + (L ? '<i class="crc">' + l + '</i>' : l + '.') + '</span><span>' + bkTx(q.o[j]) + '</span></p>'; };
+  // seg: رقم السؤال كاملاً، أو [رقم، يظهر نص السؤال؟، من اقتراح، إلى اقتراح] لسؤال يكمل في العمود التالي كما في الورقة
+  const seg = (sg) => { const a = typeof sg === 'number' ? [sg, 1, 0, 4] : sg, i = a[0] - 1; let h = '<div class="bpq' + (a[1] ? '' : ' cont') + '">' + (a[1] ? '<p class="bpt"><span class="bpn">' + a[0] + '.</span> <b>' + bkTx(e.q[i].t) + '</b></p>' : ''); for (let j = a[2]; j >= 0 && j <= a[3]; j++) h += opt(i, j); return h + '</div>'; };
+  const P = e.pages && e.pages.length ? e.pages : [[e.q.map((q, i) => i + 1).slice(0, Math.ceil(e.q.length / 2)), e.q.map((q, i) => i + 1).slice(Math.ceil(e.q.length / 2))]];
+  const pages = P.map((pg, k) => '<div class="bppage">' + (k ? '' : hd) + '<div class="bpcols">' + pg.map((col) => '<div class="bpcol">' + col.map(seg).join('') + '</div>').join('') + '</div>' +
+    '<p class="bpfoot ' + (e.foot || 'box') + '">' + (e.foot === 'page' ? 'page ' + (k + 1) : '<span>' + (k + 1) + '</span>') + '</p></div>').join('');
+  return '<div class="bpaper ' + (L ? 'look-o' : 'look-a') + '" dir="ltr" lang="fr">' + pages + '</div>';
+}
+function bkBoxes(n, v, cls) { let s = ''; for (let i = 0; i < n; i++) s += '<i class="' + (cls || '') + '">' + esc((v || '')[i] || '') + '</i>'; return s; }
+function bkGrid(e, g, res) {
+  const n = e.q.length, blocks = [];
+  for (let b = 0; b < n; b += 10) blocks.push([b + 1, Math.min(n, b + 10)]);
+  const colA = [], colB = [];
+  blocks.forEach((bl) => (bl[0] <= 25 ? colA : colB).push(bl));
+  const row = (i) => {
+    const s = bkSort(g[i]), key = res ? bkSort(e.q[i - 1].a) : '';
+    return '<div class="bgr"><span class="bgn">' + i + '.</span>' + BKL.map((L) => {
+      const m = s.indexOf(L) >= 0, k = key.indexOf(L) >= 0;
+      const c = res ? (m ? (k ? ' ok' : ' ko') : (k ? ' miss' : '')) : '';
+      return '<button type="button" class="bgb' + (m ? ' on' : '') + c + '"' + (res ? ' tabindex="-1"' : ' data-bk="mark" data-q="' + i + '" data-l="' + L + '"') + ' aria-label="' + i + ' ' + L + '">' + (m ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3 21 21M21 3 3 21M12 1v22M1 12h22"/></svg>' : '') + '</button>';
+    }).join('') + (res ? '<b class="bgp lat">' + fmtN(res.per[i - 1]) + '</b>' : '') + '</div>';
+  };
+  const block = (bl) => { let h = '<div class="bgk"><div class="bgr bgh"><span class="bgn"></span>' + BKL.map((L) => '<span>' + L + '</span>').join('') + (res ? '<span class="bgp"></span>' : '') + '</div>'; for (let i = bl[0]; i <= bl[1]; i++) h += row(i); return h + '</div>'; };
+  const nm = String((me && me.name) || '').trim().toUpperCase().split(/\s+/), nom = nm.length > 1 ? nm.slice(-1)[0] : nm[0] || '', pre = nm.length > 1 ? nm.slice(0, -1).join(' ') : '';
+  return '<div class="bsheet" dir="ltr" lang="fr"><div class="bsh"><div class="bsu"><b>' + esc(e.uni || 'Université Ferhat Abbas Sétif 1 - Faculté de Médecine') + '</b><span>Département de Pharmacie - Épreuve de ' + esc(e.mat || e.sEn || '') + ' (' + esc(e.kind) + ')</span><span>' + esc(e.date) + '</span></div></div>' +
+    '<div class="bsf"><label>Nom:</label><div class="bxs">' + bkBoxes(16, nom) + '</div></div><div class="bsf"><label>Prénom:</label><div class="bxs">' + bkBoxes(16, pre) + '</div></div>' +
+    '<div class="bsf two"><label>Salle/Place<br>Matricule</label><div class="bxs">' + bkBoxes(4) + '<span class="sl2">/</span>' + bkBoxes(4) + '</div><label class="dn">Date de<br>naissance</label><div class="bxs">' + bkBoxes(2) + '<span class="sl2">/</span>' + bkBoxes(2) + '</div></div>' +
+    '<p class="bsn"><b>NB: Ne pas effacer avec du blanc</b></p><p class="bsi">Cocher les cases au stylo noir avec un astérisque épais : croix avec une barre horizontale ou verticale ( <svg viewBox="0 0 24 24" class="ast"><path d="M3 3 21 21M21 3 3 21M12 1v22M1 12h22"/></svg> )</p>' +
+    '<div class="bgcols"><div>' + colA.map(block).join('') + '</div><div>' + colB.map(block).join('') + '</div></div><p class="bspg">Page 1 / 1</p></div>';
+}
+function bankRun(e, tab) {
+  const st = bkS(), r = st.run;
+  if (!r || r.id !== e.id) { go('#/bank/' + e.id); return; }
+  if (bkLeft() <= 0) { bankSubmit(true); return; }
+  const n = e.q.length, done = Object.keys(r.g).filter((k) => r.g[k]).length;
+  VIEW.innerHTML = '<div class="wrap bkrun">' + crumbs([['بنك الامتحانات', '#/bank'], [esc(bkName(e))]]) +
+    '<div class="bktop card"><span class="timer lat" data-bktimer>' + fmtT(bkLeft()) + '</span>' +
+    '<span class="bktabs"><a class="btn sm' + (tab !== 'g' ? ' pri' : '') + '" href="#/bank/' + e.id + '/go">الموضوع</a><a class="btn sm' + (tab === 'g' ? ' pri' : '') + '" href="#/bank/' + e.id + '/go/g">ورقة الإجابة <span class="lat">' + done + '/' + n + '</span></a></span>' +
+    '<button type="button" class="btn sm" data-bk="submit">تسليم</button></div>' +
+    (tab === 'g'
+      ? '<p class="small bkhint">هذه الورقة هي التي تُصحَّح. العلامة بالحبر لا تُمسح.' + (r.sheet > 1 ? ' (الورقة رقم <span class="lat">' + r.sheet + '</span>)' : '') + '</p>' + bkGrid(e, r.g) +
+        '<p class="acts"><button type="button" class="btn" data-bk="newsheet">ورقة جديدة فارغة</button><button type="button" class="btn pri" data-bk="submit">تسليم الورقة</button></p>'
+      : '<p class="small bkhint">اضغط على حرف الاقتراح لتضع دائرة بقلم الرصاص (مسودة). ثم انقل إجاباتك إلى «ورقة الإجابة».</p>' + bkPaper(e, r) +
+        '<p class="acts"><a class="btn pri" href="#/bank/' + e.id + '/go/g">إلى ورقة الإجابة ←</a></p>') + '</div>';
+}
+function bankSubmit(auto) {
+  const st = bkS(), r = st.run; if (!r) return;
+  const e = bankBy(r.id);
+  if (!e) { st.run = null; save(true); go('#/bank'); return; }
+  const sc = bkScore(e, r.g), end = Math.min(now(), r.start + r.dur * 1000 + 2000);
+  const h = { aid: r.aid, id: r.id, sk: e.sk, start: r.start, end: end, used: Math.round((end - r.start) / 1000), dur: r.dur, g: r.g, note: sc.note, full: sc.full, rule: sc.rule, sheet: r.sheet || 1, auto: !!auto };
+  st.h.unshift(h); st.h = st.h.slice(0, 60); st.run = null; save(true);
+  go('#/bank/' + e.id + '/r/' + h.aid);
+}
+function bankResult(e, aid) {
+  const h = bkS().h.find((x) => x.aid === aid && x.id === e.id);
+  if (!h) { go('#/bank/' + e.id); return; }
+  const sc = bkScore(Object.assign({}, e, { rule: h.rule }), h.g);
+  const cor = e.q.map((q, i) => {
+    const s = bkSort(h.g[i + 1]), key = bkSort(q.a), p = sc.per[i];
+    return '<div class="bkc card ' + (p >= 1 ? 'ok' : p > 0 ? 'pa' : 'ko') + '"><div class="bkch"><b class="lat">' + (i + 1) + '</b><span>إجابتك: <b class="lat">' + (s || '—') + '</b> · التصحيح: <b class="lat">' + key + '</b></span><b class="lat bkpt">' + fmtN(p) + '</b></div>' +
+      '<div class="bpq" dir="ltr" lang="fr"><p class="bpt"><b>' + bkTx(q.t) + '</b></p>' + q.o.map((o, j) => { const L = BKL[j], k = key.indexOf(L) >= 0, m = s.indexOf(L) >= 0; return '<p class="bpo' + (k ? ' key' : '') + (m ? (k ? ' me' : ' bad') : '') + '"><span class="bpl2">' + 'abcde'[j] + '.</span><span>' + bkTx(o) + '</span>' + (m ? '<em>✱</em>' : '') + '</p>'; }).join('') + '</div></div>';
+  }).join('');
+  VIEW.innerHTML = '<div class="wrap narrow">' + crumbs([['بنك الامتحانات', '#/bank'], [esc(bkName(e)), '#/bank/' + e.id], ['النتيجة']]) +
+    '<div class="exres card ' + (h.note >= 10 ? 'pass' : 'fail') + '"><div class="big"><b class="lat">' + fmtN(h.note) + '</b><small>/ 20</small></div><div><p class="kick">' + (h.auto ? 'انتهى الوقت · سُلّمت تلقائياً' : 'النتيجة') + ' · <span class="lat">' + esc(e.sEn + ' · ' + bkName(e)) + '</span></p>' +
+    '<h1><span class="lat">' + sc.full + ' / ' + e.q.length + '</span> سؤالاً صحيحاً بالكامل</h1><p>الوقت المستعمل <b class="lat">' + fmtT(h.used) + '</b> من <b class="lat">' + fmtT(h.dur) + '</b> · أجبت عن <b class="lat">' + sc.ans + '/' + e.q.length + '</b></p>' +
+    '<p class="small">' + esc(BK_RULES[h.rule] || '') + '</p><p class="acts"><button type="button" class="btn pri" data-bk="again" data-id="' + e.id + '">أعد الامتحان</button><a class="btn" href="#/bank">بنك الامتحانات</a></p></div></div>' +
+    '<h2 class="h2">ورقة إجابتك مصحّحة</h2><p class="small">أخضر: علامة صحيحة · أحمر: علامة خاطئة · إطار أخضر: إجابة صحيحة لم تضع عليها علامة. الرقم بجانب كل سطر: نقطة السؤال.</p>' + bkGrid(e, h.g, sc) +
+    '<h2 class="h2">التصحيح سؤالاً بسؤال</h2>' + cor + '</div>';
+}
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-bk]'); if (!b || !ready) return;
+  const st = bkS(), cmd = b.dataset.bk;
+  if (cmd === 'start') { bankStart(b.dataset.id); return; }
+  if (cmd === 'again') { const e = bankBy(b.dataset.id); if (!e) return; if (st.run) { go('#/bank/' + st.run.id + '/go'); return; } bankStart(e.id); return; }
+  const r = st.run; if (!r) return;
+  if (cmd === 'draft') {
+    const q = b.dataset.q, L = b.dataset.l, s = String(r.d[q] || '');
+    r.d[q] = bkSort(s.indexOf(L) >= 0 ? s.replace(L, '') : s + L); r.t = now(); save();
+    b.classList.toggle('dr'); return;
+  }
+  if (cmd === 'mark') {
+    const q = b.dataset.q, L = b.dataset.l, s = String(r.g[q] || '');
+    if (s.indexOf(L) >= 0) { toast('لا يمكن المسح، كما في الامتحان. إن أخطأت اطلب «ورقة جديدة فارغة».'); return; }
+    r.g[q] = bkSort(s + L); r.t = now(); save();
+    b.classList.add('on'); b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3 21 21M21 3 3 21M12 1v22M1 12h22"/></svg>';
+    const c = $('.bktabs .lat'); if (c) c.textContent = Object.keys(r.g).filter((k) => r.g[k]).length + '/' + (bankBy(r.id) || { q: [] }).q.length;
+    try { navigator.vibrate && navigator.vibrate(8); } catch (x) {}
+    return;
+  }
+  if (cmd === 'newsheet') { arm(b, 'تأكيد: ورقة جديدة فارغة؟ تضيع كل علاماتك', () => { r.g = {}; r.sheet = (r.sheet || 1) + 1; r.t = now(); save(true); router(); toast('ورقة جديدة. انقل إجاباتك من جديد.'); }); return; }
+  if (cmd === 'submit') {
+    const e = bankBy(r.id), left = e ? e.q.length - Object.keys(r.g).filter((k) => r.g[k]).length : 0;
+    arm(b, left ? 'بقي ' + left + ' دون إجابة، سلّم؟' : 'تأكيد التسليم؟', () => bankSubmit(false));
+  }
+});
 
 /* =================================================================
    التفاعل مع الأسئلة

@@ -2,8 +2,8 @@
 import {
   watchUser, signIn, signOutUser, isAdminUser, listRequests, listAllowed,
   approve, reject, removeAllowed, addAllowed, authAgeHours, uploadImage, uploadManifest, listProgress, loadManifest, listDevices, resetDevices, loadSubjects, saveSubjects, DEFAULT_SUBJECTS, configMissing, YEAR, YEAR_AR, listReports, setReportStatus, delReport, getImage
-} from './firebase.js?v=161';
-import { mountEditor } from './editor.js?v=161';
+} from './firebase.js?v=162';
+import { mountEditor } from './editor.js?v=162';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const box = $('#box');
@@ -235,6 +235,8 @@ async function upload(files) {
   let src = [];
   for (const f of files) { if (/\.zip$/i.test(f.name) || /zip/.test(f.type || '')) src = src.concat(await unzip(f)); else src.push(f); }
   if (!src.length) throw new Error('لا يوجد ملف محتوى داخل ما اخترته. ملف الموقع (gues-chemi-site) يُرفع على GitHub وليس هنا.');
+  const isB = (f) => /^bank[_-]/i.test(f.name), bf = src.filter(isB);
+  if (bf.length) { if (bf.length !== src.length) throw new Error('ملف بنك الامتحانات (bank_…json) يُرفع وحده، دون ملفات المحتوى الأخرى.'); return uploadBank(bf); }
   const isM = (f) => /^manifest/i.test(f.name), mf = src.filter(isM), pf = src.filter((f) => !isM(f));
   if (mf.length > 1) throw new Error('اخترت أكثر من مادة (' + mf.map((f) => f.name).join('، ') + '). ارفع كل مادة وحدها.');
   const readPack = async (f) => { const j = await readJson(f); if (j && j.docs && j.pack) return j; throw new Error('لم أتعرّف على الملف ' + f.name + '. ملف الموقع (gues-chemi-site) يُرفع على GitHub وليس هنا.'); };
@@ -285,6 +287,7 @@ async function upload(files) {
   const docId = sub ? 'manifest_' + sub.key : 'manifest';
   let cur = null; try { cur = await loadManifest(docId); } catch (e) { throw new Error('تعذّرت قراءة الفهرس الحالي (الاتصال ضعيف). لم يتغيّر شيء. أعد الضغط على «رفع المحتوى».'); }
   if (cur) keepEdits(manifest, cur);
+  if (cur && Array.isArray(cur.bank) && !manifest.bank) manifest.bank = cur.bank;   // بنك الامتحانات يبقى عند إعادة رفع محتوى المادة
   if (cur && cur.chapters && !manifest.addOnly) {   // حماية: رفع كامل سيحذف دروساً موجودة على الخادم ليست في الملف
     const lost = cur.chapters.filter((oc) => !manifest.chapters.some((nc) => nc.id === oc.id));
     if (lost.length && !window.confirm('تنبيه: هذا الرفع سيحذف من الموقع ' + lost.length + ' درس/دروس موجودة الآن:\n' + lost.map((c) => '• ' + (c.en || c.id)).join('\n') + '\n\nإن كان الملف درساً جديداً فقط فهو ملف قديم أو صفحة الإدارة قديمة (حدّث الصفحة). هل تريد المتابعة والحذف؟')) throw new Error('أُلغي الرفع: لم يُحذف شيء.');
@@ -315,6 +318,31 @@ async function upload(files) {
   }
   TOT = null;
   return { sub: sub ? (sub.ar || sub.key) : '', sent: sent, skipped: skipped, total: total, ch: manifest.chapters.length, build: manifest.build };
+}
+// بنك الامتحانات: ملف صغير bank_<المادة>.json يضيف مواضيع امتحانات إلى المادة دون أن يمس دروسها
+async function uploadBank(files) {
+  const up = $('#up'), bar = $('#upbar'), txt = $('#uptxt');
+  let n = 0, sub = '', added = 0, upd = 0;
+  for (const f of files) {
+    const j = await readJson(f);
+    if (!j || !j.bank || !j.subject || !Array.isArray(j.exams) || !j.exams.length) throw new Error('لم أتعرّف على الملف ' + f.name + '.');
+    j.exams.forEach((e) => { if (!e.id || !Array.isArray(e.q) || !e.q.length || e.q.some((q) => !q.t || !Array.isArray(q.o) || !q.a)) throw new Error('موضوع ناقص في ' + f.name + ': ' + (e.id || '?')); });
+    const docId = 'manifest_' + j.subject;
+    txt.textContent = 'جارٍ قراءة فهرس المادة…'; up.hidden = false; bar.style.width = '30%';
+    let cur = null; try { cur = await loadManifest(docId); } catch (e) { throw new Error('تعذّرت قراءة فهرس المادة (الاتصال ضعيف). لم يتغيّر شيء. أعد المحاولة.'); }
+    if (!cur || !cur.chapters) throw new Error('المادة ' + j.subject + ' غير موجودة على الخادم بعد. ارفع محتواها أولاً.');
+    try { await uploadManifest(cur, docId + '_prev'); } catch (e) {}
+    const B = Array.isArray(cur.bank) ? cur.bank.slice() : [];
+    j.exams.forEach((e) => { const i = B.findIndex((x) => x.id === e.id); if (i >= 0) { B[i] = e; upd++; } else { B.push(e); added++; } });
+    const merged = Object.assign({}, cur, { bank: B, bankV: j.v || Date.now() });
+    txt.textContent = 'جارٍ حفظ المواضيع…'; bar.style.width = '70%';
+    await uploadManifest(merged, docId);
+    let ok = false; try { const back = await loadManifest(docId); ok = !!back && Array.isArray(back.bank) && j.exams.every((e) => back.bank.some((x) => x.id === e.id && JSON.stringify(x) === JSON.stringify(e))) && back.chapters.length === cur.chapters.length; } catch (e) {}
+    if (!ok) throw new Error('حُفظت المواضيع لكن التحقق من الخادم فشل. أعد المحاولة.');
+    bar.style.width = '100%'; n += j.exams.length; sub = (cur.subject && cur.subject.ar) || j.subject;
+  }
+  TOT = null;
+  return { bank: true, sub: sub, n: n, added: added, upd: upd };
 }
 // لا نفقد تعديلات المحرّر ولا البطاقات عند إعادة رفع نفس المحتوى
 function keepEdits(nm, cur) {
@@ -416,7 +444,7 @@ document.addEventListener('click', async (e) => {
     busy = true; t.disabled = true; msg.className = ''; msg.textContent = 'جارٍ قراءة الملفات… لا تغلق الصفحة.';
     try {
       const r = await upload(files);
-      msg.className = 'okmsg'; msg.textContent = r.patch ? '✓ اكتمل: أضيفت بطاقات المراجعة إلى ' + r.ch + ' شابيطرات (' + r.total + ' ملفات).' : '✓ اكتمل' + (r.sub ? ' (' + r.sub + ')' : '') + ': ' + r.ch + ' شابيطرات، ' + r.total + ' صورة (رُفع ' + r.sent + '، موجود مسبقاً ' + r.skipped + '). ✓ تم التحقق من الخادم: النص المصحّح منشور (نسخة ' + r.build + ').';
+      msg.className = 'okmsg'; msg.textContent = r.bank ? '✓ اكتمل (' + r.sub + '): بنك الامتحانات · ' + r.n + ' موضوع (جديد ' + r.added + '، محدَّث ' + r.upd + '). ✓ تم التحقق من الخادم.' : r.patch ? '✓ اكتمل: أضيفت بطاقات المراجعة إلى ' + r.ch + ' شابيطرات (' + r.total + ' ملفات).' : '✓ اكتمل' + (r.sub ? ' (' + r.sub + ')' : '') + ': ' + r.ch + ' شابيطرات، ' + r.total + ' صورة (رُفع ' + r.sent + '، موجود مسبقاً ' + r.skipped + '). ✓ تم التحقق من الخادم: النص المصحّح منشور (نسخة ' + r.build + ').';
       if (edMounted) mountEditor($('#ed'));
       note = msg.textContent; busy = false; try { await refresh(); } catch (e2) {} return;
     } catch (err) { msg.className = 'err'; msg.textContent = why(err); }

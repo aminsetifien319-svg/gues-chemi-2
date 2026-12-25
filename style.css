@@ -1831,3 +1831,70 @@ html[data-theme="dark"] .nonenote{background:#3a2b0e;color:#f1c66d;border-color:
 /* v150: بعد إضافة زر الطباعة: شريط القارئ يتّسع في شاشة الهاتف */
 @media (max-width:480px){.pvnew .tx{display:none}.pvnew:not(.pvpaste){padding:0 8px}.pvtop{gap:5px}}
 @media (max-width:350px){.pvtop{gap:3px;padding-inline:4px}.pvfs{width:31px}.pvsel{max-width:66px}.pvback{padding:0 4px}}
+/* ---------- بنك الامتحانات ---------- */
+.tool.bank i{background:#0f766e}
+.bklist{display:grid;gap:10px;margin-bottom:18px}
+.bkcard{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding:14px 16px}
+.bkk{background:var(--navy,#0b2546);color:#fff;font-weight:800;border-radius:10px;padding:8px 10px;font-size:14px}
+.bkt b{display:block;font-size:17px}.bkt small{color:var(--mut);font-size:12.5px}
+.bks{text-align:center}.bks b{display:block;font-size:20px}.bks small{color:var(--mut);font-size:11.5px}
+.bkrules ul{margin:8px 0 14px;padding-inline-start:20px;line-height:1.9}
+.bkrun{max-width:980px}
+.bktop{position:sticky;top:64px;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin-bottom:10px;flex-wrap:wrap}
+.bktop .timer{font-size:22px;font-weight:800}.bktop .timer.warn{color:var(--ko)}
+.bktabs{display:flex;gap:6px}
+.bkhint{margin:0 2px 10px}
+.bpaper{background:#fff;color:#111;border-radius:6px;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:34px 34px 40px;font:15.5px/1.45 "Times New Roman","Liberation Serif","Nimbus Roman",Tinos,serif;text-align:left;-webkit-user-select:none;user-select:none}
+.bpaper.look-o{font-family:Calibri,Carlito,"Segoe UI",Arial,sans-serif;font-size:15px}
+.bph{margin-bottom:18px}
+.bph.a{text-align:center}.bph.a>b{display:block;font-size:16.5px;line-height:1.35}
+.bph.a h2{font-size:17px;margin:16px 0 4px;font-weight:700}.bph .bptime{display:block;font-size:16px}
+.bph .bpi{display:flex;justify-content:space-between;gap:10px;margin-top:14px;font-size:16.5px}
+.bph.o .bpl{display:flex;justify-content:space-between;border-bottom:1.5px solid #333;padding:3px 0;font-size:15px}
+.bph.o h2{text-align:center;font-size:28px;font-weight:400;margin:6px 0;border-bottom:1.5px solid #333;padding-bottom:4px}
+.bph.o .bpi{justify-content:flex-start;gap:120px;font-size:15px;margin-top:6px}
+.bpaper{padding:0;background:transparent;box-shadow:none}
+.bppage{background:#fff;border-radius:6px;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:34px 34px 18px;margin-bottom:18px}
+.bpcols{display:grid;grid-template-columns:1fr 1fr;gap:0 36px;position:relative}
+.bpcol+.bpcol{border-inline-start:1px solid #e5e7eb;padding-inline-start:18px}
+.look-o .bpcol+.bpcol{border-inline-start:1.5px solid #333}
+.bpq.cont{margin-top:-2px}
+.bpfoot{margin:14px 0 0;font-size:13px;text-align:right}.bpfoot.box span{display:inline-block;border:1px solid #999;border-bottom:none;padding:1px 16px}
+.look-o .bpfoot{border-top:1.5px solid #333;padding-top:6px}
+.bpq{break-inside:avoid;margin:0 0 14px}
+.bpt{margin:0 0 6px;display:flex;gap:6px}.bpt .bpn{font-weight:700;min-width:22px}
+.bpo{display:flex;gap:10px;margin:2px 0;padding:3px 4px;border-radius:6px;cursor:pointer;align-items:flex-start}
+.bpo .bpl2{min-width:22px;position:relative;display:inline-grid;place-items:center}
+.look-o .bpo .bpl2 i.crc{font-style:normal;width:22px;height:22px;border:1.5px solid #333;border-radius:50%;display:grid;place-items:center;font-size:13.5px;line-height:1}
+.bpo.dr .bpl2::after{content:'';position:absolute;inset:-5px -6px;border:2px solid #6b7280;border-radius:50%;transform:rotate(-8deg)}
+.bpo:hover{background:#f3f4f6}
+.bsheet{background:#fff;color:#111;border-radius:6px;box-shadow:0 2px 14px rgba(0,0,0,.18);padding:22px 22px 26px;font:14px/1.35 Arial,"Liberation Sans",sans-serif;text-align:left;max-width:640px;margin:0 auto}
+.bsu{text-align:center;margin-bottom:12px}.bsu b{display:block;font-size:13px}.bsu span{display:block;font-size:12.5px}
+.bsf{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}.bsf label{font-size:12.5px;min-width:64px;color:#333}
+.bsf.two label.dn{min-width:0;margin-inline-start:10px}
+.bxs{display:flex;gap:2px;flex-wrap:wrap;align-items:center}
+.bxs i{width:17px;height:20px;border:1px solid #444;display:grid;place-items:center;font:700 12px Arial,sans-serif;font-style:normal}
+.bxs .sl2{margin:0 4px}
+.bsn{text-align:right;font-size:11.5px;margin:10px 0 2px}
+.bsi{font-size:12px;margin:0 0 12px}
+.ast{width:13px;height:13px;vertical-align:-2px;stroke:#111;stroke-width:2.6;fill:none}
+.bgcols{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.bgk{margin-bottom:12px}
+.bgr{display:grid;grid-template-columns:30px repeat(5,30px) auto;align-items:center;gap:6px;margin:3px 0}
+.bgh span{text-align:center;font-weight:700;font-size:13px}
+.bgn{font-weight:700;font-size:13.5px;text-align:right}
+.bgb{width:28px;height:24px;border:1.6px solid #333;background:#fff;border-radius:2px;padding:2px;cursor:pointer;display:grid;place-items:center}
+.bgb svg{width:20px;height:20px;stroke:#0b0b0b;stroke-width:2.6;fill:none;stroke-linecap:round}
+.bgb.ok{border-color:#15803d;background:#dcfce7}.bgb.ok svg{stroke:#15803d}
+.bgb.ko{border-color:#b91c1c;background:#fee2e2}.bgb.ko svg{stroke:#b91c1c}
+.bgb.miss{border:2.6px solid #15803d}
+.bgp{font-size:12px;color:#444;padding-inline-start:6px}
+.bspg{text-align:center;font-size:12px;margin:8px 0 0}
+.bkc{padding:10px 12px;margin-bottom:10px;border-inline-start:5px solid var(--ko)}
+.bkc.ok{border-inline-start-color:var(--ok,#16a34a)}.bkc.pa{border-inline-start-color:#e3a008}
+.bkch{display:flex;align-items:center;gap:10px;margin-bottom:6px}.bkch .bkpt{margin-inline-start:auto;font-size:16px}
+.bkc .bpq{font:15px/1.45 "Times New Roman","Liberation Serif",serif;text-align:left;margin:0}
+.bkc .bpo{cursor:default}.bkc .bpo.key{background:rgba(22,163,74,.13);font-weight:700}.bkc .bpo.bad{background:rgba(220,38,38,.13)}
+.bkc .bpo em{margin-inline-start:auto;font-style:normal;font-weight:800}
+@media (max-width:760px){.bpcols{grid-template-columns:1fr}.bpcol+.bpcol{border:none;padding:0}.bppage{padding:20px 14px 14px}.bpaper{font-size:15px}.bxs i{width:15px;height:18px;font-size:11px}.bph.o .bpi{gap:30px}.bgcols{grid-template-columns:1fr}.bsheet{padding:16px 12px}.bktop{top:58px}}
+@media (min-width:1251px){.tools.five:has(.tool.bank){grid-template-columns:repeat(3,1fr)}}

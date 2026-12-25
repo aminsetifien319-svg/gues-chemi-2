@@ -1916,3 +1916,29 @@ html[data-theme="dark"] .nonenote{background:#3a2b0e;color:#f1c66d;border-color:
 .qfig img{width:100%;height:auto;display:block}
 .figcap{font-size:13px;line-height:1.5;opacity:.8;margin:2px auto 10px;max-width:560px;text-align:center}
 .bq .qfig{max-width:480px}
+/* الجولة التعريفية */
+.gtour{position:fixed;inset:0;z-index:2147483000;font-family:inherit}
+.gtblock{position:absolute;inset:0;background:transparent}
+.gtspot{position:fixed;border-radius:12px;box-shadow:0 0 0 200vmax rgba(6,12,24,.68);outline:3px solid #22c6ee;pointer-events:none;transition:all .25s ease}
+.gtour:has(.gtspot[hidden]) .gtblock{background:rgba(6,12,24,.66)}
+.gtcard{position:fixed;width:min(380px,calc(100vw - 24px));background:var(--card,#fff);color:var(--ink,#0f172a);border-radius:16px;padding:14px 16px 12px;box-shadow:0 20px 60px rgba(0,0,0,.45);transition:top .25s ease,left .25s ease;max-height:calc(100vh - 24px);overflow:auto}
+.gtcard.mid{left:50%!important;top:50%!important;transform:translate(-50%,-50%)}
+.gtcard.wait{opacity:.6}
+.gtbar{height:5px;border-radius:5px;background:rgba(127,127,127,.2);overflow:hidden;margin-bottom:8px}.gtbar i{display:block;height:100%;background:linear-gradient(90deg,#22c6ee,#7c3aed);transition:width .3s}
+.gtn{margin:0;font-size:12px;opacity:.7;font-family:Inter,system-ui,sans-serif}
+.gtt{margin:4px 0 6px;font-size:18px;line-height:1.4}
+.gtb{font-size:15px;line-height:1.75}
+.gtacts{display:flex;justify-content:space-between;gap:10px;margin-top:12px}.gtacts .btn{flex:1}
+.gtacts .btn[disabled]{opacity:.35}
+body.gtouring .dhk,body.gtouring .qrm,body.gtouring .pmd,body.gtouring .pvtour{display:none!important}
+.guide{list-style:none;padding:0;counter-reset:g}.guide li{counter-increment:g;padding:14px 16px;margin:10px 0}
+.guide li h3{margin:0 0 6px;font-size:17px}.guide li h3::before{content:counter(g) ". ";color:var(--cyan2,#0ea5c6)}
+.guide li p{margin:0;line-height:1.8}
+.gtsec{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;margin-bottom:6px}.gts{color:var(--cyan2,#0ea5c6);font-weight:700}.gtsec .gtn{opacity:.65;font-family:Inter,system-ui,sans-serif;direction:ltr}
+.gtdots{display:flex;gap:4px;margin-bottom:6px}.gtdots i{flex:1;height:4px;border-radius:4px;background:rgba(127,127,127,.22)}.gtdots i.d{background:#22c6ee}.gtdots i.c{background:linear-gradient(90deg,#22c6ee,#7c3aed)}
+.gtcard .gtbar{height:3px;margin-bottom:10px;opacity:.7}
+.gtcard.newsec{animation:gtin .35s ease}@keyframes gtin{from{opacity:.2;transform:translateY(8px)}to{opacity:1;transform:none}}
+.gtcard.mid.newsec{animation:none}
+.gtol{margin:10px 0 0;padding-inline-start:22px;columns:2;column-gap:18px;font-size:14px;line-height:1.7}
+.gsec{margin-top:22px}.gsec .lat{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--cyan2,#0ea5c6);color:#fff;font-size:14px;margin-inline-end:6px}
+.guide li h3::before{content:none}

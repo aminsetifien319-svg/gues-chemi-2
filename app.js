@@ -3,13 +3,14 @@ import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
   YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport, fsRecover, lastAuthErr, refreshAuth, healSite, freshReload
-} from './firebase.js?v=167';
-import { mountPdf } from './pdfv.js?v=167';
-import { fmt, typeset } from './rich.js?v=167';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=167';
-import './adhkar.js?v=167';
-import './pomodoro.js?v=167';
-import './quranremind.js?v=167';
+} from './firebase.js?v=168';
+import { mountPdf } from './pdfv.js?v=168';
+import { fmt, typeset } from './rich.js?v=168';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=168';
+import './adhkar.js?v=168';
+import './pomodoro.js?v=168';
+import './quranremind.js?v=168';
+import { startTour, tourActive, TOUR_V, savedStep, guideHTML } from './guide.js?v=168';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -65,7 +66,7 @@ function setSubject(key) {
   const sm = $('.brand small'); if (sm) sm.textContent = subj().en + ' · ' + YEAR_EN + ' Pharmacy';
   M.chapters.forEach((ch) => { chText(ch).catch(() => {}); chFlash(ch).catch(() => {}); });
 }
-function blank() { return { v: 4, r: {}, a: {}, f: {}, sr: {}, fc: {}, last: '', lastT: 0, exam: null, hist: [], bk: { run: null, h: [] } }; }
+function blank() { return { v: 4, r: {}, a: {}, f: {}, sr: {}, fc: {}, last: '', lastT: 0, exam: null, hist: [], bk: { run: null, h: [] }, tour: 0 }; }
 function upgrade(p) {
   if (!p || typeof p !== 'object') return blank();
   const out = blank();
@@ -98,6 +99,7 @@ function merge(a, b) {
   const ba = a.bk || {}, bb = b.bk || {}, BH = {};   // بنك الامتحانات: كل المحاولات من الجهازين + الامتحان الجاري الأحدث
   (ba.h || []).concat(bb.h || []).forEach((h) => { if (h && h.aid) BH[h.aid] = h; });
   const BR = [ba.run, bb.run].filter(Boolean).sort((x, y) => (y.t || y.start) - (x.t || x.start))[0] || null;
+  o.tour = Math.max(a.tour || 0, b.tour || 0);   // الجولة التعريفية: تكفي مرة واحدة على أي جهاز
   o.bk = { h: Object.keys(BH).map((k) => BH[k]).sort((x, y) => y.end - x.end).slice(0, 60), run: BR && !BH[BR.aid] ? BR : null };
   return o;
 }
@@ -277,7 +279,7 @@ if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navi
 
 try { if (/[?&]r=\d/.test(location.search)) history.replaceState(null, '', location.search.replace(/&r=\d+/, '') + location.hash); } catch (e) {}
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 167;
+const APP_V = 168;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -563,6 +565,7 @@ function parse() {
   if (h[0] === 'fav') return { v: 'fav' };
   if (h[0] === 'mine') return { v: 'mine', tab: h[1] || 'bm' };
   if (h[0] === 'progress') return { v: 'progress' };
+  if (h[0] === 'guide') return { v: 'guide' };
   if (h[0] === 'search') return { v: 'search', q: decodeURIComponent(raw.slice(7) || '') };
   if (h[0] === 'today') return { v: 'review', src: 'today', i: n(h[1]) - 1 };
   if (h[0] === 'cards') { const ch = h[1] && allCh().find((c) => String(c.id) === h[1]); if (ch && ch.sub !== CURS) setSubject(ch.sub); return ch ? { v: 'deck', ch: ch, all: h[2] === 'all' } : { v: 'cards' }; }
@@ -627,11 +630,35 @@ function router() {
   else if (r.v === 'examq') examQ(r.i);
   else if (r.v === 'examr') examResult(r.id);
   else if (r.v === 'examrq') examReview(r.id, r.i);
+  else if (r.v === 'guide') guidePage();
   if (r.v === 'page' || r.v === 'quiz' || r.v === 'chapter') { prog.last = location.hash; prog.lastT = now(); save(); }
   side(r);
   closeSide();
   dock(r);
+  maybeTour();
 }
+/* ---------- الجولة التعريفية (إجبارية مرة واحدة لكل طالب) ---------- */
+const TG = {
+  M: () => M,
+  firstCh: () => M.chapters.find((c) => c.part !== 'tp') || M.chapters[0],
+  firstPage: () => { const c = TG.firstCh(), F = FLOW[c.id]; return '#/c/' + c.id + '/p/' + (F[1] || F[0]).n; },
+  firstQuiz: () => { const c = TG.firstCh(), set = c.qcm.find((x) => x.key === 'official') || c.qcm[0]; return set ? '#/c/' + c.id + '/q/' + set.key + '/1' : '#/c/' + c.id; },
+  pdfHref: () => { const c = TG.firstCh(); return c.pdf && c.pdf.length ? '#/c/' + c.id + '/pdf' : sumCh() ? '#/summary' : null; },
+  hasBank: () => bankAll().length > 0, hasSummary: () => !!sumCh(), hasTp: () => M.chapters.some((c) => c.part === 'tp'),
+  nSubj: () => SUBJ.length, otherYear: () => !!OTHER_OK,
+  openSide: () => { if ($('#menuBtn') && $('#menuBtn').offsetParent && !SIDE.classList.contains('show')) openSide(); },
+  closeSide: () => { if (SIDE.classList.contains('show')) closeSide(); },
+};
+function tourDone() { prog.tour = TOUR_V; save(true); if (location.hash === '#/' || !location.hash) router(); else location.hash = '#/'; }
+function maybeTour() {
+  if (!ready || !prog || tourActive() || (prog.tour || 0) >= TOUR_V) return;
+  if (prog.exam || (prog.bk && prog.bk.run)) return;   // لا نقطع امتحاناً جارياً
+  setTimeout(() => { if (!tourActive() && (prog.tour || 0) < TOUR_V) startTour(TG, savedStep(), tourDone); }, 400);
+}
+function guidePage() {
+  VIEW.innerHTML = '<div class="wrap narrow">' + crumbs([['دليل الموقع']]) + guideHTML(TG) + '</div>';
+}
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-act="tour"]'); if (b && !tourActive()) startTour(TG, 0, tourDone); });
 window.addEventListener('hashchange', () => { if (parse().v === 'search' && $('#sq')) return; router(); window.scrollTo(0, 0); });
 const go = (h) => { if (location.hash === h) router(); else location.hash = h; };
 
@@ -644,6 +671,7 @@ function side(r) {
     '<a class="sl' + (r.v === 'home' ? ' on' : '') + '" href="#/"><i class="ico">⌂</i>الرئيسية</a>' +
     '<a class="sl' + (r.v === 'search' ? ' on' : '') + '" href="#/search"><i class="ico">⌕</i>البحث</a>' +
     '<a class="sl' + (r.v === 'progress' ? ' on' : '') + '" href="#/progress"><i class="ico">↗</i>تقدّمي</a>' +
+    '<a class="sl' + (r.v === 'guide' ? ' on' : '') + '" href="#/guide"><i class="ico">❓</i>دليل الموقع</a>' +
     (OTHER_OK ? '<a class="sl yr" href="?y=' + OTHER_Y + '"><i class="ico">⇄</i>الانتقال إلى ' + OTHER_AR + '</a>' : '') +
     (M.overview && M.overview.length ? '<a class="sl' + (r.v === 'stats' ? ' on' : '') + '" href="#/stats"><i class="ico">▤</i>الإحصائيات وخطة المراجعة</a>' : '') +
     (sumCh() ? '<a class="sl' + (r.v === 'pdf' && r.ch && r.ch.href ? ' on' : '') + '" href="#/summary"><i class="ico">📘</i>الملخص الشامل</a>' : '') +
@@ -1161,7 +1189,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=167').then((m) => m.mountAI({
+  import('./ai.js?v=168').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)

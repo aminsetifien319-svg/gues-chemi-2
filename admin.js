@@ -2,8 +2,8 @@
 import {
   watchUser, signIn, signOutUser, isAdminUser, listRequests, listAllowed,
   approve, reject, removeAllowed, addAllowed, authAgeHours, uploadImage, uploadManifest, listProgress, loadManifest, listDevices, resetDevices, loadSubjects, saveSubjects, DEFAULT_SUBJECTS, configMissing, YEAR, YEAR_AR, listReports, setReportStatus, delReport, getImage
-} from './firebase.js?v=158';
-import { mountEditor } from './editor.js?v=158';
+} from './firebase.js?v=159';
+import { mountEditor } from './editor.js?v=159';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const box = $('#box');

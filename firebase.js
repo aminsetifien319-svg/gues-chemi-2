@@ -8,7 +8,7 @@ import {
   doc, getDoc, getDocFromCache, getDocFromServer, onSnapshot, getDocs, setDoc, deleteDoc, collection, serverTimestamp, writeBatch, query, orderBy, limit
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { getToken as acToken, initializeAppCheck, ReCaptchaEnterpriseProvider, ReCaptchaV3Provider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js';
-import * as CFG from './firebase-config.js?v=158';
+import * as CFG from './firebase-config.js?v=159';
 const firebaseConfig = CFG.firebaseConfig;
 
 export const configMissing = !firebaseConfig.apiKey || String(firebaseConfig.apiKey).indexOf('PASTE') === 0;
@@ -66,7 +66,19 @@ if (!configMissing) {
   const app = initializeApp(firebaseConfig);
   // App Check قبل الدخول: طلب التحقق من الحساب عند فتح الموقع يجب أن يحمل رمزه، وإلا قد يُرفض
   if (CFG.appCheckSiteKey) {
-    try { APPCHECK = initializeAppCheck(app, { provider: CFG.appCheckEnterprise ? new ReCaptchaEnterpriseProvider(CFG.appCheckSiteKey) : new ReCaptchaV3Provider(CFG.appCheckSiteKey), isTokenAutoRefreshEnabled: true }); } catch (e) {}
+    try {
+      /* reCAPTCHA قد يتأخر أو لا يُحمَّل على بعض الشبكات والهواتف، وكان الدخول كله ينتظره بلا نهاية فيظهر «timeout».
+         الآن: إن لم يجب خلال 8 ثوانٍ نكمل دونه، ونعيد المحاولة في الطلب التالي. */
+      const pv = CFG.appCheckEnterprise ? new ReCaptchaEnterpriseProvider(CFG.appCheckSiteKey) : new ReCaptchaV3Provider(CFG.appCheckSiteKey);
+      const gt = pv.getToken.bind(pv);
+      let pend = null, slowAt = 0;   // بعد أول تأخر: لا ننتظره مرة أخرى لمدة دقيقة (ينتهي في الخلفية ويُستعمل حين يصل)
+      pv.getToken = () => {
+        if (!pend) pend = gt().finally(() => { pend = null; });
+        const w = Date.now() - slowAt < 60000 ? 300 : 8000;
+        return Promise.race([pend, new Promise((_, no) => setTimeout(() => { slowAt = Date.now(); no(Object.assign(new Error('app-check slow'), { code: 'appCheck/slow' })); }, w))]);
+      };
+      APPCHECK = initializeAppCheck(app, { provider: pv, isTokenAutoRefreshEnabled: true });
+    } catch (e) {}
   }
   guardAuthFetch();
   restoreUser();

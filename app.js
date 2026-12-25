@@ -3,13 +3,13 @@ import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
   YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport, fsRecover, lastAuthErr, refreshAuth, healSite, freshReload
-} from './firebase.js?v=158';
-import { mountPdf } from './pdfv.js?v=158';
-import { fmt, typeset } from './rich.js?v=158';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=158';
-import './adhkar.js?v=158';
-import './pomodoro.js?v=158';
-import './quranremind.js?v=158';
+} from './firebase.js?v=159';
+import { mountPdf } from './pdfv.js?v=159';
+import { fmt, typeset } from './rich.js?v=159';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=159';
+import './adhkar.js?v=159';
+import './pomodoro.js?v=159';
+import './quranremind.js?v=159';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -253,6 +253,7 @@ function friendly(err) {
   const c = err && err.code;
   if (c === 'permission-denied') return 'ليست لديك صلاحية قراءة هذا المحتوى بعد.';
   if (c === 'auth/network-request-failed' || c === 'unavailable') return 'لا يوجد اتصال بالإنترنت.';
+  if (c === 'timeout' || c === 'auth/timeout') return 'الاتصال بطيء جداً الآن. اضغط «حاول مرة أخرى».';
   if (c === 'auth/unauthorized-domain') return 'عنوان الموقع غير مضاف في Firebase (Authorized domains).';
   return (err && err.message) ? err.message : 'حدث خطأ غير متوقع.';
 }
@@ -272,7 +273,7 @@ if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navi
 
 try { if (/[?&]r=\d/.test(location.search)) history.replaceState(null, '', location.search.replace(/&r=\d+/, '') + location.hash); } catch (e) {}
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 158;
+const APP_V = 159;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -437,6 +438,30 @@ async function loadAll() {
   }
   return { SL: SL || [], err: err };
 }
+/* التحقق من قبول الطالب: نعيد المحاولة تلقائياً عند بطء الشبكة. وإن كان مقبولاً من قبل على هذا الجهاز ولم نستطع التحقق الآن،
+   نُدخله (حسابه نفسه، والخادم يبقى هو من يحمي المحتوى) بدل إظهار «تعذّر الدخول». */
+const ACCK = (e) => 'gc_acc' + YEAR + ':' + e;
+async function accessOf(email) {
+  let last = null;
+  for (let k = 0; k < 3; k++) {
+    try {
+      const acc = await getAccess(email);
+      try { if (acc === 'admin' || acc === 'allowed') localStorage.setItem(ACCK(email), acc); else localStorage.removeItem(ACCK(email)); } catch (e) {}
+      return acc;
+    } catch (e) {
+      last = e; const c = String((e && e.code) || '');
+      if (/permission-denied/.test(c)) break;
+      let kept = ''; try { kept = localStorage.getItem(ACCK(email)) || ''; } catch (e2) {}
+      if (kept) return kept;
+      if (k === 2) break;
+      if (!me || me.email !== email) break;
+      gate('<p>جارٍ الاتصال بالخادم… (' + (k + 2) + '/3)</p>');
+      await new Promise((r) => setTimeout(r, 1500 * (k + 1)));
+      if (!me || me.email !== email) break;
+    }
+  }
+  throw last;
+}
 async function onUser(u) {
   me = u; isAdmin = false; M = null; cloud = 'off';
   renderUser();
@@ -449,7 +474,8 @@ async function onUser(u) {
   KEY = (YEAR === 2 ? 'gueschemi.y2.v4:' : 'gueschemi.v4:') + u.email;   // تقدّم منفصل لكل سنة
   gate('<p>جارٍ التحقق من حسابك…</p>');
   try {
-    const acc = await getAccess(u.email);
+    const acc = await accessOf(u.email);
+    if (!me || me.email !== u.email) return;   // خرج أو تغيّر الحساب أثناء الانتظار
     OTHER_OK = acc === 'admin' ? true : await hasYear(u.email, OTHER_Y);
     // الطالب غير مقبول في هذه السنة لكنه مقبول في الأخرى، ولم يفتح رابط سنة محددة: نوجّهه لسنته
     if (acc !== 'admin' && acc !== 'allowed' && OTHER_OK) { switchYear(OTHER_Y); return; }
@@ -482,7 +508,7 @@ async function onUser(u) {
       start(remote);
     } else if (acc === 'pending') gPending(u);
     else gRequest(u);
-  } catch (err) { if (!(await heal(err))) gError(friendly(err)); }
+  } catch (err) { if (!me || me.email !== u.email) return; if (!(await heal(err))) gError(friendly(err), '<p class="small lat" dir="ltr">' + esc(String((err && err.code) || 'error') + ' · v' + APP_V) + '</p>'); }
 }
 
 function start(remote) {
@@ -1117,7 +1143,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=158').then((m) => m.mountAI({
+  import('./ai.js?v=159').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)

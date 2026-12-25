@@ -1880,7 +1880,7 @@ html[data-theme="dark"] .nonenote{background:#3a2b0e;color:#f1c66d;border-color:
 .ast{width:13px;height:13px;vertical-align:-2px;stroke:#111;stroke-width:2.6;fill:none}
 .bgcols{display:grid;grid-template-columns:1fr 1fr;gap:26px}
 .bgk{margin-bottom:12px}
-.bgr{display:grid;grid-template-columns:30px repeat(5,30px) auto;align-items:center;gap:6px;margin:3px 0}
+.bgr{display:grid;grid-template-columns:30px repeat(var(--n,5),30px) auto;align-items:center;gap:6px;margin:3px 0}
 .bgh span{text-align:center;font-weight:700;font-size:13px}
 .bgn{font-weight:700;font-size:13.5px;text-align:right}
 .bgb{width:28px;height:24px;border:1.6px solid #333;background:#fff;border-radius:2px;padding:2px;cursor:pointer;display:grid;place-items:center}
@@ -1898,3 +1898,21 @@ html[data-theme="dark"] .nonenote{background:#3a2b0e;color:#f1c66d;border-color:
 .bkc .bpo em{margin-inline-start:auto;font-style:normal;font-weight:800}
 @media (max-width:760px){.bpcols{grid-template-columns:1fr}.bpcol+.bpcol{border:none;padding:0}.bppage{padding:20px 14px 14px}.bpaper{font-size:15px}.bxs i{width:15px;height:18px;font-size:11px}.bph.o .bpi{gap:30px}.bgcols{grid-template-columns:1fr}.bsheet{padding:16px 12px}.bktop{top:58px}}
 @media (min-width:1251px){.tools.five:has(.tool.bank){grid-template-columns:repeat(3,1fr)}}
+.bksol{margin-top:8px;border-top:1px dashed var(--line2,#ddd);padding-top:6px}
+.bksol summary{cursor:pointer;font-weight:700;font-size:13.5px;color:var(--cyan2,#0e7490)}
+.bksol .solt{margin-top:6px;font:14px/1.6 var(--fl)}
+.bksol .solt .bi .en p{direction:ltr;text-align:left}
+
+.bpcols.one{grid-template-columns:1fr}
+.bppre{margin:0 0 6px;font-style:italic}
+.bpfig{margin:6px 0 8px;text-align:center}.bpfig svg{max-width:100%;height:auto}
+.bpfig .flow{font-size:14px;text-align:left}
+.bpt .bpn{white-space:nowrap;flex:none}
+.bpfig svg{width:360px}
+
+.bkc.xx{border-inline-start-color:#9ca3af;opacity:.85}
+/* صور أسئلة الكيسيام (رسوم الامتحان) */
+.qfig{display:block;width:100%;max-width:560px;margin:10px auto 4px;background:#fff;border:1px solid var(--line,#ddd);border-radius:10px;overflow:hidden;cursor:zoom-in}
+.qfig img{width:100%;height:auto;display:block}
+.figcap{font-size:13px;line-height:1.5;opacity:.8;margin:2px auto 10px;max-width:560px;text-align:center}
+.bq .qfig{max-width:480px}

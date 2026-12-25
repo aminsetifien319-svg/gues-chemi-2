@@ -2,8 +2,8 @@
 import {
   watchUser, signIn, signOutUser, isAdminUser, listRequests, listAllowed,
   approve, reject, removeAllowed, addAllowed, authAgeHours, uploadImage, uploadManifest, listProgress, loadManifest, listDevices, resetDevices, loadSubjects, saveSubjects, DEFAULT_SUBJECTS, configMissing, YEAR, YEAR_AR, listReports, setReportStatus, delReport, getImage
-} from './firebase.js?v=162';
-import { mountEditor } from './editor.js?v=162';
+} from './firebase.js?v=166';
+import { mountEditor } from './editor.js?v=166';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const box = $('#box');
@@ -371,23 +371,40 @@ function keepEdits(nm, cur) {
 // حزمة إضافية (مثل البطاقات): ترفع ملفاتها ثم تُضاف إلى الفهرس الموجود
 async function uploadPatch(packs) {
   const up = $('#up'), bar = $('#upbar'), txt = $('#uptxt');
-  const cur = await loadManifest();
-  if (!cur || !cur.chapters) throw new Error('ارفع المحتوى الأساسي أولاً (manifest.json وملفات pack)، ثم البطاقات.');
+  // ملف تصحيح لمادة واحدة (sub): يغيّر نص الدروس المذكورة فقط (أسئلة + صور)، دون لمس الصفحات أو تقدّم الطلبة
+  const subs = Array.from(new Set(packs.map((p) => p.sub || '')));
+  if (subs.length > 1) throw new Error('اخترت ملفات تصحيح لأكثر من مادة. ارفع كل مادة وحدها.');
+  const docId = subs[0] ? 'manifest_' + subs[0] : undefined;
+  const cur = await loadManifest(docId);
+  if (!cur || !cur.chapters) throw new Error('ارفع المحتوى الأساسي أولاً (manifest.json وملفات pack)، ثم التصحيح.');
   const docs = []; packs.forEach((p) => Object.keys(p.docs).forEach((k) => docs.push([k, p.docs[k]])));
   up.hidden = false; let done = 0;
   for (const [id, d] of docs) {
     await putDoc(id, d);
     done++; bar.style.width = Math.round(100 * done / docs.length) + '%'; txt.textContent = done + ' / ' + docs.length;
   }
-  let n = 0;
+  let n = 0; const skip = [];
   packs.forEach((p) => Object.keys(p.patch).forEach((cid) => {
     const c = cur.chapters.find((x) => String(x.id) === String(cid)); if (!c) return;
     const P = p.patch[cid];
     if (P.flash) { if (c.flashBase === P.flash) return; c.flash = P.flash; delete c.flashBase; n++; }
+    if (P.text) {
+      if (c.text === P.text) { n++; return; }   // مرفوع من قبل
+      if (c.text !== P.from) { skip.push(c.en || c.id); return; }   // نص الدرس عُدِّل في الموقع: لا نكتب فوقه
+      c.text = P.text; delete c.textBase; n++;
+      if (P.ans) c.qcm.forEach((g) => g.q.forEach((q) => { const k = 'c' + c.id + (g.key === 'official' ? 'o' : 'p') + q.n; if (P.ans[k]) q.ans = P.ans[k]; }));
+    }
   }));
+  if (skip.length) throw new Error('لم يتغيّر الفهرس: نص هذه الدروس معدَّل في الموقع، فلم أكتب فوقه: ' + skip.join('، '));
   txt.textContent = 'جارٍ حفظ الفهرس…';
-  await uploadManifest(cur);
-  return { patch: true, total: docs.length, ch: n };
+  if (docId) { try { await uploadManifest(await loadManifest(docId), docId + '_prev'); } catch (e) {} }
+  await uploadManifest(cur, docId);
+  if (docId) {
+    let ok = false; try { const back = await loadManifest(docId); ok = !!back && packs.every((p) => Object.keys(p.patch).every((cid) => { const P = p.patch[cid], b = back.chapters.find((x) => String(x.id) === String(cid)); return !P.text || (b && b.text === P.text); })); } catch (e) {}
+    if (!ok) throw new Error('حُفظ التصحيح لكن التحقق من الخادم فشل. أعد المحاولة.');
+  }
+  TOT = null;
+  return { patch: true, fix: !!docId, total: docs.length, ch: n };
 }
 
 let armed = null, armTimer = 0;
@@ -444,7 +461,7 @@ document.addEventListener('click', async (e) => {
     busy = true; t.disabled = true; msg.className = ''; msg.textContent = 'جارٍ قراءة الملفات… لا تغلق الصفحة.';
     try {
       const r = await upload(files);
-      msg.className = 'okmsg'; msg.textContent = r.bank ? '✓ اكتمل (' + r.sub + '): بنك الامتحانات · ' + r.n + ' موضوع (جديد ' + r.added + '، محدَّث ' + r.upd + '). ✓ تم التحقق من الخادم.' : r.patch ? '✓ اكتمل: أضيفت بطاقات المراجعة إلى ' + r.ch + ' شابيطرات (' + r.total + ' ملفات).' : '✓ اكتمل' + (r.sub ? ' (' + r.sub + ')' : '') + ': ' + r.ch + ' شابيطرات، ' + r.total + ' صورة (رُفع ' + r.sent + '، موجود مسبقاً ' + r.skipped + '). ✓ تم التحقق من الخادم: النص المصحّح منشور (نسخة ' + r.build + ').';
+      msg.className = 'okmsg'; msg.textContent = r.bank ? '✓ اكتمل (' + r.sub + '): بنك الامتحانات · ' + r.n + ' موضوع (جديد ' + r.added + '، محدَّث ' + r.upd + '). ✓ تم التحقق من الخادم.' : r.patch ? (r.fix ? '✓ اكتمل: صُحِّح ' + r.ch + ' دروس (' + r.total + ' ملفات: صور الأسئلة ونصها). ✓ تم التحقق من الخادم.' : '✓ اكتمل: أضيفت بطاقات المراجعة إلى ' + r.ch + ' شابيطرات (' + r.total + ' ملفات).') : '✓ اكتمل' + (r.sub ? ' (' + r.sub + ')' : '') + ': ' + r.ch + ' شابيطرات، ' + r.total + ' صورة (رُفع ' + r.sent + '، موجود مسبقاً ' + r.skipped + '). ✓ تم التحقق من الخادم: النص المصحّح منشور (نسخة ' + r.build + ').';
       if (edMounted) mountEditor($('#ed'));
       note = msg.textContent; busy = false; try { await refresh(); } catch (e2) {} return;
     } catch (err) { msg.className = 'err'; msg.textContent = why(err); }

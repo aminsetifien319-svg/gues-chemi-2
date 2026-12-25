@@ -3,13 +3,13 @@ import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
   YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport, fsRecover, lastAuthErr, refreshAuth, healSite, freshReload
-} from './firebase.js?v=162';
-import { mountPdf } from './pdfv.js?v=162';
-import { fmt, typeset } from './rich.js?v=162';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=162';
-import './adhkar.js?v=162';
-import './pomodoro.js?v=162';
-import './quranremind.js?v=162';
+} from './firebase.js?v=166';
+import { mountPdf } from './pdfv.js?v=166';
+import { fmt, typeset } from './rich.js?v=166';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=166';
+import './adhkar.js?v=166';
+import './pomodoro.js?v=166';
+import './quranremind.js?v=166';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -277,7 +277,7 @@ if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navi
 
 try { if (/[?&]r=\d/.test(location.search)) history.replaceState(null, '', location.search.replace(/&r=\d+/, '') + location.hash); } catch (e) {}
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 162;
+const APP_V = 166;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -1161,7 +1161,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=162').then((m) => m.mountAI({
+  import('./ai.js?v=166').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)
@@ -1894,29 +1894,31 @@ function bankAll() {
 const bankBy = (id) => bankAll().find((e) => e.id === id);
 function bkS() { if (!prog.bk || typeof prog.bk !== 'object') prog.bk = { run: null, h: [] }; if (!Array.isArray(prog.bk.h)) prog.bk.h = []; return prog.bk; }
 function bkLeft() { const r = bkS().run; return r ? Math.max(0, Math.round((r.start + r.dur * 1000 - now()) / 1000)) : 0; }
-const bkTx = (s) => esc(s).replace(/_([^_]+)_/g, '<i>$1</i>').replace(/\^([^^]+)\^/g, '<sup>$1</sup>');
+let BKH = false;   // نص الموضوع HTML جاهز (من محتوى المادة المرفوع من الإدارة)
+const bkTx = (s) => BKH ? String(s == null ? '' : s) : esc(s).replace(/_([^_]+)_/g, '<i>$1</i>').replace(/\^([^^]+)\^/g, '<sup>$1</sup>');
 const bkSort = (s) => BKL.filter((L) => String(s || '').indexOf(L) >= 0).join('');
 // نقطة سؤال واحد من 1
-function bkQ(rule, key, s) {
-  s = bkSort(s); key = bkSort(key);
+function bkQ(rule, key, s, n) {
+  s = bkSort(s); key = bkSort(key); n = n || 5; const LL = BKL.slice(0, n);
   if (!s) return 0;
   const good = s.split('').filter((L) => key.indexOf(L) >= 0).length, bad = s.length - good;
   if (rule === 'aon') return s === key ? 1 : 0;
-  const conc = BKL.filter((L) => (s.indexOf(L) >= 0) === (key.indexOf(L) >= 0)).length;
-  if (rule === 'p2') return Math.max(0, (conc - (5 - conc)) / 5);
+  const conc = LL.filter((L) => (s.indexOf(L) >= 0) === (key.indexOf(L) >= 0)).length;
+  if (rule === 'p2') return Math.max(0, (conc - (n - conc)) / n);
   if (bad) return 0;
   if (rule === 'p3') return good / key.length;
-  return conc / 5;
+  return conc / n;
 }
 function bkScore(e, g) {
   const rule = e.rule || BK_RULE_DEF; let pts = 0, full = 0, ans = 0;
-  const per = e.q.map((q, i) => { const s = bkSort(g[i + 1]), p = bkQ(rule, q.a, s); pts += p; if (s) ans++; if (s && s === bkSort(q.a)) full++; return p; });
-  const note = Math.round(20 * pts / e.q.length * 100) / 100;
-  return { note: note, pts: pts, per: per, full: full, ans: ans, rule: rule };
+  const per = e.q.map((q, i) => { const s = bkSort(g[i + 1]); if (s) ans++; if (q.x) return null; const p = bkQ(rule, q.a, s, q.o.length); pts += p; if (s && s === bkSort(q.a)) full++; return p; });   // q.x: سؤال ملغى في التصحيح الرسمي
+  const ng = e.q.filter((q) => !q.x).length || 1;
+  const note = Math.round(20 * pts / ng * 100) / 100;
+  return { note: note, pts: pts, per: per, full: full, ans: ans, rule: rule, ng: ng };
 }
 const fmtN = (x) => (Math.round(x * 100) / 100).toFixed(2).replace('.', ',');
 const bkName = (e) => e.kind + ' · ' + e.year;
-function bkSub(e) { return (e.variant ? 'Variante ' + e.variant + ' · ' : '') + e.q.length + ' QCM · ' + e.dur + ' min · ' + e.date; }
+function bkSub(e) { return (e.variant ? 'Variant ' + e.variant + ' · ' : '') + e.q.length + ' QCM · ' + e.dur + ' min · ' + e.date; }
 
 /* ---------- القائمة ---------- */
 function bankHome() {
@@ -1928,7 +1930,7 @@ function bankHome() {
       '<span class="bks">' + (run && st.run.id === e.id ? '<em class="lat live">' + fmtT(bkLeft()) + '</em>' : H.length ? '<b class="lat">' + fmtN(best) + '</b><small>أفضل نقطة · ' + H.length + ' محاولة</small>' : '<small>لم تجربه بعد</small>') + '</span></a>';
   };
   VIEW.innerHTML = '<div class="wrap narrow">' + crumbs([['بنك الامتحانات']]) +
-    '<header class="phead"><h1>بنك الامتحانات</h1><p>المواضيع الرسمية كما جاءت في الامتحان، بنفس الترتيب والوقت الرسمي، وورقة إجابة مثل الحقيقية. لا يظهر التصحيح إلا بعد التسليم، ثم تأخذ نقطتك على 20 حسب التصحيح الرسمي (Corrigé type).</p></header>' +
+    '<header class="phead"><h1>بنك الامتحانات</h1><p>المواضيع الرسمية كما جاءت في الامتحان، بنفس الترتيب والوقت الرسمي، وورقة إجابة مثل الحقيقية. لا يظهر التصحيح إلا بعد التسليم، ثم تأخذ نقطتك على 20 حسب التصحيح الرسمي، مع شرح كل اقتراح.</p></header>' +
     (run ? '<div class="exnow card"><div><p class="kick">امتحان جارٍ</p><b>' + esc(run.sAr) + ' · <span class="lat">' + esc(bkName(run)) + '</span></b><span class="timer lat" data-bktimer>' + fmtT(bkLeft()) + '</span></div><p class="acts"><a class="btn pri" href="#/bank/' + run.id + '/go">تابع الامتحان ←</a></p></div>' : '') +
     (L.length ? Object.keys(groups).map((k) => '<h2 class="h2">' + esc(groups[k][0].sAr) + ' <small class="lat">' + esc(groups[k][0].sEn) + '</small></h2><div class="bklist">' + groups[k].map(card).join('') + '</div>').join('')
       : '<div class="empty card"><b>لا توجد مواضيع بعد</b><p>ستظهر هنا مواضيع الامتحانات عند إضافتها.</p></div>') + '</div>';
@@ -1958,17 +1960,18 @@ function bankStart(id) {
 
 /* ---------- الورقة ---------- */
 function bkPaper(e, r) {
+  BKH = !!e.html;
   const L = e.look === 'o', D = r ? r.d || {} : {};
   const hd = L
     ? '<div class="bph o"><div class="bpl"><span>' + bkTx(e.head[0]) + '</span><span>' + bkTx((e.hr || [])[0] || '') + '</span></div><div class="bpl"><span>' + bkTx(e.head[1] || '') + '</span><span>' + bkTx((e.hr || [])[1] || '') + '</span></div><h2>' + bkTx(e.title) + '</h2><div class="bpi"><b>' + bkTx(e.instr) + '</b><b>' + bkTx(e.var || '') + '</b></div></div>'
     : '<div class="bph a">' + e.head.map((x) => '<b>' + bkTx(x) + '</b>').join('') + '<h2>' + bkTx(e.title) + '</h2>' + (e.time ? '<b class="bptime">' + bkTx(e.time) + '</b>' : '') + '<div class="bpi"><b>' + bkTx(e.instr) + '</b><b>' + bkTx(e.var || '') + '</b></div></div>';
-  const opt = (i, j) => { const q = e.q[i], l = 'abcde'[j], on = String(D[i + 1] || '').indexOf(BKL[j]) >= 0; return '<p class="bpo' + (on ? ' dr' : '') + '"' + (r ? ' data-bk="draft" data-q="' + (i + 1) + '" data-l="' + BKL[j] + '"' : '') + '><span class="bpl2">' + (L ? '<i class="crc">' + l + '</i>' : l + '.') + '</span><span>' + bkTx(q.o[j]) + '</span></p>'; };
+  const opt = (i, j) => { const q = e.q[i], l = 'abcde'[j], on = String(D[i + 1] || '').indexOf(BKL[j]) >= 0; return '<p class="bpo' + (on ? ' dr' : '') + '"' + (r ? ' data-bk="draft" data-q="' + (i + 1) + '" data-l="' + BKL[j] + '"' : '') + '><span class="bpl2">' + (L ? '<i class="crc">' + l + '</i>' : (e.up ? l.toUpperCase() : l) + '.') + '</span><span>' + bkTx(q.o[j]) + '</span></p>'; };
   // seg: رقم السؤال كاملاً، أو [رقم، يظهر نص السؤال؟، من اقتراح، إلى اقتراح] لسؤال يكمل في العمود التالي كما في الورقة
-  const seg = (sg) => { const a = typeof sg === 'number' ? [sg, 1, 0, 4] : sg, i = a[0] - 1; let h = '<div class="bpq' + (a[1] ? '' : ' cont') + '">' + (a[1] ? '<p class="bpt"><span class="bpn">' + a[0] + '.</span> <b>' + bkTx(e.q[i].t) + '</b></p>' : ''); for (let j = a[2]; j >= 0 && j <= a[3]; j++) h += opt(i, j); return h + '</div>'; };
+  const seg = (sg) => { const a = typeof sg === 'number' ? [sg, 1, 0, 4] : sg, i = a[0] - 1; const q = e.q[i]; let h = '<div class="bpq' + (a[1] ? '' : ' cont') + '">' + (a[1] ? (q.pre ? '<div class="bppre">' + bkTx(q.pre) + '</div>' : '') + '<p class="bpt"><span class="bpn">' + (e.qp || '') + a[0] + (e.qp ? ' :' : '.') + '</span> <b>' + bkTx(q.t) + '</b></p>' + (q.fig ? '<div class="bpfig">' + q.fig + '</div>' : '') : ''); for (let j = a[2]; j >= 0 && j <= a[3] && j < q.o.length; j++) h += opt(i, j); return h + '</div>'; };
   const P = e.pages && e.pages.length ? e.pages : [[e.q.map((q, i) => i + 1).slice(0, Math.ceil(e.q.length / 2)), e.q.map((q, i) => i + 1).slice(Math.ceil(e.q.length / 2))]];
-  const pages = P.map((pg, k) => '<div class="bppage">' + (k ? '' : hd) + '<div class="bpcols">' + pg.map((col) => '<div class="bpcol">' + col.map(seg).join('') + '</div>').join('') + '</div>' +
-    '<p class="bpfoot ' + (e.foot || 'box') + '">' + (e.foot === 'page' ? 'page ' + (k + 1) : '<span>' + (k + 1) + '</span>') + '</p></div>').join('');
-  return '<div class="bpaper ' + (L ? 'look-o' : 'look-a') + '" dir="ltr" lang="fr">' + pages + '</div>';
+  const pages = P.map((pg, k) => '<div class="bppage">' + (k ? '' : hd) + '<div class="bpcols' + (pg.length === 1 ? ' one' : '') + '">' + pg.map((col) => '<div class="bpcol">' + col.map(seg).join('') + '</div>').join('') + '</div>' +
+    (e.foot === 'none' ? '' : '<p class="bpfoot ' + (e.foot || 'box') + '">' + (e.foot === 'page' ? 'page ' + (k + 1) : '<span>' + (e.flab && e.flab[k] ? e.flab[k] : k + 1) + '</span>') + '</p>') + '</div>').join('');
+  return '<div class="bpaper ' + (L ? 'look-o' : 'look-a') + '" dir="ltr" lang="' + (e.lang || 'en') + '">' + pages + '</div>';
 }
 function bkBoxes(n, v, cls) { let s = ''; for (let i = 0; i < n; i++) s += '<i class="' + (cls || '') + '">' + esc((v || '')[i] || '') + '</i>'; return s; }
 function bkGrid(e, g, res) {
@@ -1977,19 +1980,19 @@ function bkGrid(e, g, res) {
   const colA = [], colB = [];
   blocks.forEach((bl) => (bl[0] <= 25 ? colA : colB).push(bl));
   const row = (i) => {
-    const s = bkSort(g[i]), key = res ? bkSort(e.q[i - 1].a) : '';
-    return '<div class="bgr"><span class="bgn">' + i + '.</span>' + BKL.map((L) => {
+    const s = bkSort(g[i]), key = res ? bkSort(e.q[i - 1].a || '') : '';
+    return '<div class="bgr"><span class="bgn">' + i + '.</span>' + BKL.slice(0, e.nopt || 5).map((L) => {
       const m = s.indexOf(L) >= 0, k = key.indexOf(L) >= 0;
       const c = res ? (m ? (k ? ' ok' : ' ko') : (k ? ' miss' : '')) : '';
       return '<button type="button" class="bgb' + (m ? ' on' : '') + c + '"' + (res ? ' tabindex="-1"' : ' data-bk="mark" data-q="' + i + '" data-l="' + L + '"') + ' aria-label="' + i + ' ' + L + '">' + (m ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3 21 21M21 3 3 21M12 1v22M1 12h22"/></svg>' : '') + '</button>';
-    }).join('') + (res ? '<b class="bgp lat">' + fmtN(res.per[i - 1]) + '</b>' : '') + '</div>';
+    }).join('') + (res ? '<b class="bgp lat">' + (res.per[i - 1] == null ? 'ملغى' : fmtN(res.per[i - 1])) + '</b>' : '') + '</div>';
   };
-  const block = (bl) => { let h = '<div class="bgk"><div class="bgr bgh"><span class="bgn"></span>' + BKL.map((L) => '<span>' + L + '</span>').join('') + (res ? '<span class="bgp"></span>' : '') + '</div>'; for (let i = bl[0]; i <= bl[1]; i++) h += row(i); return h + '</div>'; };
+  const block = (bl) => { let h = '<div class="bgk"><div class="bgr bgh"><span class="bgn"></span>' + BKL.slice(0, e.nopt || 5).map((L) => '<span>' + L + '</span>').join('') + (res ? '<span class="bgp"></span>' : '') + '</div>'; for (let i = bl[0]; i <= bl[1]; i++) h += row(i); return h + '</div>'; };
   const nm = String((me && me.name) || '').trim().toUpperCase().split(/\s+/), nom = nm.length > 1 ? nm.slice(-1)[0] : nm[0] || '', pre = nm.length > 1 ? nm.slice(0, -1).join(' ') : '';
-  return '<div class="bsheet" dir="ltr" lang="fr"><div class="bsh"><div class="bsu"><b>' + esc(e.uni || 'Université Ferhat Abbas Sétif 1 - Faculté de Médecine') + '</b><span>Département de Pharmacie - Épreuve de ' + esc(e.mat || e.sEn || '') + ' (' + esc(e.kind) + ')</span><span>' + esc(e.date) + '</span></div></div>' +
-    '<div class="bsf"><label>Nom:</label><div class="bxs">' + bkBoxes(16, nom) + '</div></div><div class="bsf"><label>Prénom:</label><div class="bxs">' + bkBoxes(16, pre) + '</div></div>' +
-    '<div class="bsf two"><label>Salle/Place<br>Matricule</label><div class="bxs">' + bkBoxes(4) + '<span class="sl2">/</span>' + bkBoxes(4) + '</div><label class="dn">Date de<br>naissance</label><div class="bxs">' + bkBoxes(2) + '<span class="sl2">/</span>' + bkBoxes(2) + '</div></div>' +
-    '<p class="bsn"><b>NB: Ne pas effacer avec du blanc</b></p><p class="bsi">Cocher les cases au stylo noir avec un astérisque épais : croix avec une barre horizontale ou verticale ( <svg viewBox="0 0 24 24" class="ast"><path d="M3 3 21 21M21 3 3 21M12 1v22M1 12h22"/></svg> )</p>' +
+  return '<div class="bsheet" dir="ltr" lang="en" style="--n:' + (e.nopt || 5) + '"><div class="bsh"><div class="bsu"><b>' + esc(e.uni || 'Université Ferhat Abbas Sétif 1 - Faculté de Médecine') + '</b><span>Department of Pharmacy - Exam: ' + esc(e.mat || e.sEn || '') + ' (' + esc(e.kind) + ')</span><span>' + esc(e.date) + '</span></div></div>' +
+    '<div class="bsf"><label>Last name:</label><div class="bxs">' + bkBoxes(16, nom) + '</div></div><div class="bsf"><label>First name:</label><div class="bxs">' + bkBoxes(16, pre) + '</div></div>' +
+    '<div class="bsf two"><label>Room/Seat<br>Reg. No.</label><div class="bxs">' + bkBoxes(4) + '<span class="sl2">/</span>' + bkBoxes(4) + '</div><label class="dn">Date of<br>birth</label><div class="bxs">' + bkBoxes(2) + '<span class="sl2">/</span>' + bkBoxes(2) + '</div></div>' +
+    '<p class="bsn"><b>NB: Do not erase with correction fluid</b></p><p class="bsi">Tick the boxes with a black pen using a thick asterisk: a cross with a horizontal or vertical bar ( <svg viewBox="0 0 24 24" class="ast"><path d="M3 3 21 21M21 3 3 21M12 1v22M1 12h22"/></svg> )</p>' +
     '<div class="bgcols"><div>' + colA.map(block).join('') + '</div><div>' + colB.map(block).join('') + '</div></div><p class="bspg">Page 1 / 1</p></div>';
 }
 function bankRun(e, tab) {
@@ -2017,17 +2020,18 @@ function bankSubmit(auto) {
   go('#/bank/' + e.id + '/r/' + h.aid);
 }
 function bankResult(e, aid) {
+  BKH = !!e.html;
   const h = bkS().h.find((x) => x.aid === aid && x.id === e.id);
   if (!h) { go('#/bank/' + e.id); return; }
   const sc = bkScore(Object.assign({}, e, { rule: h.rule }), h.g);
   const cor = e.q.map((q, i) => {
-    const s = bkSort(h.g[i + 1]), key = bkSort(q.a), p = sc.per[i];
-    return '<div class="bkc card ' + (p >= 1 ? 'ok' : p > 0 ? 'pa' : 'ko') + '"><div class="bkch"><b class="lat">' + (i + 1) + '</b><span>إجابتك: <b class="lat">' + (s || '—') + '</b> · التصحيح: <b class="lat">' + key + '</b></span><b class="lat bkpt">' + fmtN(p) + '</b></div>' +
-      '<div class="bpq" dir="ltr" lang="fr"><p class="bpt"><b>' + bkTx(q.t) + '</b></p>' + q.o.map((o, j) => { const L = BKL[j], k = key.indexOf(L) >= 0, m = s.indexOf(L) >= 0; return '<p class="bpo' + (k ? ' key' : '') + (m ? (k ? ' me' : ' bad') : '') + '"><span class="bpl2">' + 'abcde'[j] + '.</span><span>' + bkTx(o) + '</span>' + (m ? '<em>✱</em>' : '') + '</p>'; }).join('') + '</div></div>';
+    const s = bkSort(h.g[i + 1]), key = bkSort(q.a || ''), p = sc.per[i];
+    return '<div class="bkc card ' + (p == null ? 'xx' : p >= 1 ? 'ok' : p > 0 ? 'pa' : 'ko') + '"><div class="bkch"><b class="lat">' + (i + 1) + '</b><span>إجابتك: <b class="lat">' + (s || '—') + '</b> · ' + (p == null ? 'سؤال ملغى في التصحيح الرسمي (لا يُحسب)' : 'التصحيح: <b class="lat">' + key + '</b>') + '</span><b class="lat bkpt">' + (p == null ? '' : fmtN(p)) + '</b></div>' +
+      '<div class="bpq" dir="ltr" lang="' + (e.lang || 'en') + '">' + (q.pre ? '<div class="bppre">' + bkTx(q.pre) + '</div>' : '') + '<p class="bpt"><b>' + bkTx(q.t) + '</b></p>' + (q.fig ? '<div class="bpfig">' + q.fig + '</div>' : '') + q.o.map((o, j) => { const L = BKL[j], k = key.indexOf(L) >= 0, m = s.indexOf(L) >= 0; return '<p class="bpo' + (k ? ' key' : '') + (m ? (k ? ' me' : ' bad') : '') + '"><span class="bpl2">' + (e.up ? 'ABCDE' : 'abcde')[j] + '.</span><span>' + bkTx(o) + '</span>' + (m ? '<em>✱</em>' : '') + '</p>'; }).join('') + '</div>' + (q.s ? '<details class="bksol" open><summary>الشرح · Explanation</summary><div class="solt">' + q.s + '</div></details>' : '') + '</div>';
   }).join('');
   VIEW.innerHTML = '<div class="wrap narrow">' + crumbs([['بنك الامتحانات', '#/bank'], [esc(bkName(e)), '#/bank/' + e.id], ['النتيجة']]) +
     '<div class="exres card ' + (h.note >= 10 ? 'pass' : 'fail') + '"><div class="big"><b class="lat">' + fmtN(h.note) + '</b><small>/ 20</small></div><div><p class="kick">' + (h.auto ? 'انتهى الوقت · سُلّمت تلقائياً' : 'النتيجة') + ' · <span class="lat">' + esc(e.sEn + ' · ' + bkName(e)) + '</span></p>' +
-    '<h1><span class="lat">' + sc.full + ' / ' + e.q.length + '</span> سؤالاً صحيحاً بالكامل</h1><p>الوقت المستعمل <b class="lat">' + fmtT(h.used) + '</b> من <b class="lat">' + fmtT(h.dur) + '</b> · أجبت عن <b class="lat">' + sc.ans + '/' + e.q.length + '</b></p>' +
+    '<h1><span class="lat">' + sc.full + ' / ' + sc.ng + '</span> سؤالاً صحيحاً بالكامل</h1><p>الوقت المستعمل <b class="lat">' + fmtT(h.used) + '</b> من <b class="lat">' + fmtT(h.dur) + '</b> · أجبت عن <b class="lat">' + sc.ans + '/' + e.q.length + '</b></p>' +
     '<p class="small">' + esc(BK_RULES[h.rule] || '') + '</p><p class="acts"><button type="button" class="btn pri" data-bk="again" data-id="' + e.id + '">أعد الامتحان</button><a class="btn" href="#/bank">بنك الامتحانات</a></p></div></div>' +
     '<h2 class="h2">ورقة إجابتك مصحّحة</h2><p class="small">أخضر: علامة صحيحة · أحمر: علامة خاطئة · إطار أخضر: إجابة صحيحة لم تضع عليها علامة. الرقم بجانب كل سطر: نقطة السؤال.</p>' + bkGrid(e, h.g, sc) +
     '<h2 class="h2">التصحيح سؤالاً بسؤال</h2>' + cor + '</div>';

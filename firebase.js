@@ -1,19 +1,37 @@
 // طبقة الاتصال بـ Firebase: الدخول بحساب Google وقراءة/كتابة Firestore.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import {
-  initializeAuth, browserPopupRedirectResolver, browserLocalPersistence, indexedDBLocalPersistence, browserSessionPersistence, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signInWithCredential, signOut
+  initializeAuth, browserPopupRedirectResolver, browserLocalPersistence, indexedDBLocalPersistence, browserSessionPersistence, onAuthStateChanged, onIdTokenChanged, updateCurrentUser, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signInWithCredential, signOut
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import {
   waitForPendingWrites, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, CACHE_SIZE_UNLIMITED,
   doc, getDoc, getDocFromCache, getDocFromServer, onSnapshot, getDocs, setDoc, deleteDoc, collection, serverTimestamp, writeBatch, query, orderBy, limit
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 import { getToken as acToken, initializeAppCheck, ReCaptchaEnterpriseProvider, ReCaptchaV3Provider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js';
-import * as CFG from './firebase-config.js?v=156';
+import * as CFG from './firebase-config.js?v=158';
 const firebaseConfig = CFG.firebaseConfig;
 
 export const configMissing = !firebaseConfig.apiKey || String(firebaseConfig.apiKey).indexOf('PASTE') === 0;
 
 let auth = null, db = null, APPCHECK = null;
+const UA = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+const isWebKit = /iPad|iPhone|iPod/.test(UA) || (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || (/safari/i.test(UA) && !/chrome|chromium|crios|fxios|edg|android/i.test(UA));
+
+/* ---------- آيفون: لا يضيع الدخول إن مسح النظام ذاكرة الموقع ----------
+   حين تقلّ مساحة الهاتف، يمسح iOS كل ذاكرة الموقع دفعة واحدة (localStorage و IndexedDB) حتى أثناء القراءة، فتظن المكتبة أن الطالب خرج.
+   نحتفظ بنسخة من الدخول في sessionStorage (لا يشملها هذا المسح) ونعيده وحده. زر «خروج» يحذفها. */
+const UBK = 'gc_ub', UKEY = 'firebase:authUser:' + firebaseConfig.apiKey + ':[DEFAULT]';
+let LASTU = null, OUT = false, ENDED = false;
+const outAt = () => { try { return +(localStorage.getItem('gc_out') || 0); } catch (e) { return 0; } };
+function keepUser(u) { LASTU = u; try { sessionStorage.setItem(UBK, JSON.stringify({ t: Date.now(), u: u.toJSON() })); } catch (e) {} }
+function dropUser() { LASTU = null; try { sessionStorage.removeItem(UBK); } catch (e) {} }
+function restoreUser() {
+  try {
+    const b = JSON.parse(sessionStorage.getItem(UBK) || 'null'); if (!b || !b.u) return;
+    if (outAt() > b.t) { sessionStorage.removeItem(UBK); return; }   // خرج بنفسه من نافذة أخرى
+    if (!localStorage.getItem(UKEY)) localStorage.setItem(UKEY, JSON.stringify(b.u));
+  } catch (e) {}
+}
 
 /* ---------- البقاء مسجَّلاً ----------
    عند كل فتح، تتحقق مكتبة Firebase من الحساب على الخادم، وأي رد خطأ (ضغط، حصة، App Check، عطل مؤقت) كان يمسح الدخول من الجهاز
@@ -31,7 +49,7 @@ function guardAuthFetch() {
     let code = '';
     try { const j = await res.clone().json(); code = String((j.error && (j.error.message || j.error.status || j.error)) || ''); } catch (e) {}
     noteAuth(res.status + ' ' + code);
-    if (AUTH_END.test(code)) return res;
+    if (AUTH_END.test(code)) { ENDED = true; return res; }
     throw new TypeError('auth temporary error');   // المكتبة تعامله كانقطاع شبكة: يبقى الطالب مسجَّلاً
   };
   g.gcGuard = 1; window.fetch = g;
@@ -51,7 +69,9 @@ if (!configMissing) {
     try { APPCHECK = initializeAppCheck(app, { provider: CFG.appCheckEnterprise ? new ReCaptchaEnterpriseProvider(CFG.appCheckSiteKey) : new ReCaptchaV3Provider(CFG.appCheckSiteKey), isTokenAutoRefreshEnabled: true }); } catch (e) {}
   }
   guardAuthFetch();
+  restoreUser();
   auth = initializeAuth(app, { popupRedirectResolver: browserPopupRedirectResolver, persistence: authStores() });
+  onIdTokenChanged(auth, (u) => { if (u) { ENDED = false; keepUser(u); } });
   // نخزّن الصور في ذاكرة المتصفح بعد أول تحميل حتى لا تُحمَّل كل مرة (أسرع وأوفر).
   // جهاز تعطّلت عليه ذاكرة Firestore المحلية مرتين: نعمل بذاكرة مؤقتة (دون تخزين على الجهاز)
   let memOnly = false;
@@ -59,7 +79,7 @@ if (!configMissing) {
   try {
     if (memOnly) throw new Error('mem');
     // اكتشاف تلقائي للاتصال البديل (long polling) للمتصفحات والشبكات التي تحجب الاتصال المستمر (مثل متصفحات الفلترة).
-    db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager(), cacheSizeBytes: CACHE_SIZE_UNLIMITED }), experimentalAutoDetectLongPolling: true });
+    db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager(), cacheSizeBytes: isWebKit ? 80 * 1048576 : CACHE_SIZE_UNLIMITED }), experimentalAutoDetectLongPolling: true });
   } catch (e) {
     db = initializeFirestore(app, { localCache: memoryLocalCache(), experimentalAutoDetectLongPolling: true });
   }
@@ -170,15 +190,22 @@ export async function hasYear(email, y) {
 /* ---------- الدخول ---------- */
 export function watchUser(cb) {
   if (configMissing) { cb(null); return; }
-  onAuthStateChanged(auth, (u) => {
-    cb(u && u.email ? { email: lower(u.email), name: u.displayName || '', photo: u.photoURL || '' } : null);
+  let shown = null; const tries = [];
+  onAuthStateChanged(auth, async (u) => {
+    if (!u && LASTU && !OUT && !ENDED && Date.now() - outAt() > 60000) {   // اختفى الدخول دون أن يضغط «خروج»: نعيده فوراً دون شاشة الدخول
+      while (tries.length && Date.now() - tries[0] > 60000) tries.shift();
+      if (tries.length < 5) { tries.push(Date.now()); try { await updateCurrentUser(auth, LASTU); return; } catch (e) {} }
+    }
+    if (!u) dropUser();
+    const em = u && u.email ? lower(u.email) : '';
+    if (em && em === shown) return;   // نفس الطالب عاد: يبقى في صفحته
+    shown = em;
+    cb(em ? { email: em, name: u.displayName || '', photo: u.photoURL || '' } : null);
   });
 }
 
 /* سفاري (آيفون/آيباد/ماك) يمنع تخزين صفحة الدخول التابعة لـ firebaseapp.com، فيفشل الدخول ويرجع الطالب للصفحة.
    الحل: الدخول بنافذة Google الرسمية (Google Identity Services) ثم تمرير المفتاح لـ Firebase. يحتاج googleClientId في firebase-config.js */
-const UA = typeof navigator !== 'undefined' ? navigator.userAgent : '';
-const isWebKit = /iPad|iPhone|iPod/.test(UA) || (typeof navigator !== 'undefined' && navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || (/safari/i.test(UA) && !/chrome|chromium|crios|fxios|edg|android/i.test(UA));
 const useGis = () => !!CFG.googleClientId && isWebKit && !configMissing;
 let gisP = null;
 function gisLoad() {
@@ -223,7 +250,10 @@ export async function authAgeHours() {
   return (Date.now() / 1000 - Number(r.claims.auth_time || 0)) / 3600;
 }
 export async function refreshAuth() { const u = auth && auth.currentUser; if (u) await timeout(u.getIdToken(true), 15000); }
-export function signOutUser() { return signOut(auth); }
+export async function signOutUser() {
+  OUT = true; dropUser(); try { localStorage.setItem('gc_out', String(Date.now())); } catch (e) {}
+  try { await signOut(auth); } finally { OUT = false; }
+}
 
 /* ---------- صلاحية الطالب ---------- */
 const readDoc = (col, id) => { const ref = doc(db, col, id); return hedge(() => fromServer(ref).catch(() => getDoc(ref)), col, id); };
@@ -401,7 +431,7 @@ export async function listProgress() {
 }
 
 export async function isAdminUser(email) {
-  const s = await getDoc(doc(db, 'admins', email));
+  const s = await readDoc('admins', email);
   return s.exists();
 }
 
@@ -430,14 +460,28 @@ export async function addAllowed(email) {
   await setDoc(doc(db, C('allowed'), lower(email)), { email: lower(email), name: '', approvedAt: serverTimestamp() });
 }
 
-export async function uploadImage(id, data) {
-  await setDoc(doc(db, C('content'), 'img_' + id), { d: data });
+/* كتابة بطلب HTTPS عادي له مهلة وجواب واضح. كتابة Firestore العادية تنتظر بلا نهاية وبلا رسالة
+   إن ضعفت الشبكة أو انتهت الحصة، فيبدو الرفع متوقفاً. القواعد نفسها تُطبَّق على هذا الطريق. */
+async function restSet(col, id, fields, stamp) {
+  const u = auth && auth.currentUser; if (!u) throw Object.assign(new Error('no user'), { code: 'unauthenticated' });
+  const h = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + await timeout(u.getIdToken(), 20000) };
+  if (APPCHECK) { try { h['X-Firebase-AppCheck'] = (await timeout(acToken(APPCHECK), 15000)).token; } catch (e) {} }
+  const root = 'projects/' + firebaseConfig.projectId + '/databases/(default)/documents';
+  const F = {}; Object.keys(fields).forEach((k) => { F[k] = { stringValue: fields[k] }; });
+  const w = { update: { name: root + '/' + col + '/' + id, fields: F } };
+  if (stamp) w.updateTransforms = [{ fieldPath: stamp, setToServerValue: 'REQUEST_TIME' }];
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, tm = ctl && setTimeout(() => ctl.abort(), 90000);
+  try {
+    let res; try { res = await fetch('https://firestore.googleapis.com/v1/' + root + ':commit', { method: 'POST', headers: h, body: JSON.stringify({ writes: [w] }), signal: ctl ? ctl.signal : undefined }); } catch (e) { throw Object.assign(new Error(String((e && e.message) || e)), { code: 'network' }); }
+    if (!res.ok) { const j = await res.json().catch(() => ({})); throw Object.assign(new Error((j.error && j.error.message) || 'HTTP ' + res.status), { code: String((j.error && j.error.status) || res.status).toLowerCase().replace(/_/g, '-') }); }
+  } finally { clearTimeout(tm); }
 }
+export async function uploadImage(id, data) { await restSet(C('content'), 'img_' + id, { d: data }); }
 
 export async function uploadManifest(manifest, id) {
   const json = JSON.stringify(manifest);
   if (json.length > 900000) throw new Error('الفهرس كبير جداً.');
-  await setDoc(doc(db, C('content'), id || 'manifest'), { json: json, updatedAt: serverTimestamp() });
+  await restSet(C('content'), id || 'manifest', { json: json }, 'updatedAt');
 }
 
 /* ---------- المواد (الكيمياء العامة، العضوية، …) ---------- */
@@ -451,5 +495,5 @@ export async function loadSubjects() {
   try { const L = JSON.parse(s.data().json); return Array.isArray(L) && L.length ? L : DEF; } catch (e) { return DEF; }
 }
 export async function saveSubjects(list) {
-  await setDoc(doc(db, C('content'), 'subjects'), { json: JSON.stringify(list), updatedAt: serverTimestamp() });
+  await restSet(C('content'), 'subjects', { json: JSON.stringify(list) }, 'updatedAt');
 }

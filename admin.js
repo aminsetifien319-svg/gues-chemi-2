@@ -2,8 +2,8 @@
 import {
   watchUser, signIn, signOutUser, isAdminUser, listRequests, listAllowed,
   approve, reject, removeAllowed, addAllowed, authAgeHours, uploadImage, uploadManifest, listProgress, loadManifest, listDevices, resetDevices, loadSubjects, saveSubjects, DEFAULT_SUBJECTS, configMissing, YEAR, YEAR_AR, listReports, setReportStatus, delReport, getImage
-} from './firebase.js?v=156';
-import { mountEditor } from './editor.js?v=156';
+} from './firebase.js?v=158';
+import { mountEditor } from './editor.js?v=158';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const box = $('#box');
@@ -179,31 +179,72 @@ async function refresh() {
     (allowed.length ? '<ul class="list" id="alw">' + allowed.map((r) => li(r, 'alw')).join('') + '</ul>' : '<p class="small">لا يوجد طلبة مقبولون بعد.</p>') + '</div>' +
     progressCard(allowed, progress, devices) + statsCard(allowed, progress) +
     '<div class="card"><h2>محتوى الموقع · ' + YEAR_AR + ' <small>Content</small></h2>' +
-    '<p class="small">اختر <b>كل</b> ملفات المحتوى معاً: <b class="lat">manifest.json</b> وملفات <b class="lat">pack-….json</b> (7 ملفات). لإضافة بطاقات المراجعة وحدها اختر الملف <b class="lat">pack-cards.json</b> فقط. <b>للكيمياء العضوية</b> اختر الملفات الثلاثة: <b class="lat">manifest_org.json</b> و<b class="lat">pack-org11.json</b> و<b class="lat">pack-org12.json</b>. تعديلاتك من المحرّر تبقى محفوظة عند إعادة الرفع. ملاحظة: الصور التي رُفعت سابقاً من هذا المتصفح تُتخطّى تلقائياً. الرفع يستغرق بضع دقائق، وإن انقطع أعد الضغط على «رفع المحتوى» من نفس المتصفح وسيكمل من حيث توقف.</p>' +
-    '<div class="row-form"><input class="input" id="file" type="file" accept="application/json,.json" multiple><button type="button" class="btn pri" id="upload">رفع المحتوى</button></div>' +
+    '<p class="small"><b>اختر ملف المحتوى zip كما هو، دون فكّ الضغط</b>، ثم اضغط «رفع المحتوى». (يمكنك أيضاً اختيار ملفات json بعد فكّ الضغط: manifest وكل ملفات pack معاً.) تعديلاتك من المحرّر تبقى محفوظة، وما رُفع سابقاً من هذا المتصفح يُتخطّى. إن توقف الرفع يظهر السبب هنا، وأعد الضغط فيكمل من حيث توقف.</p>' +
+    '<div class="row-form"><input class="input" id="file" type="file" multiple><button type="button" class="btn pri" id="upload">رفع المحتوى</button></div>' +
     '<div class="prog-up" id="up" hidden><span class="pbar"><i id="upbar" style="width:0%"></i></span><p class="small" id="uptxt"></p></div>' +
     '<p id="msg" class="' + (note.indexOf('✓') === 0 ? 'okmsg' : 'err') + '" role="status">' + esc(note) + '</p></div>';
   fillQText();
 }
 
 async function readJson(f) {
-  try { return JSON.parse(await f.text()); } catch (e) { throw new Error('الملف ' + f.name + ' ليس JSON صالحاً.'); }
+  let t = ''; try { t = await f.text(); } catch (e) { throw new Error('تعذّرت قراءة الملف ' + f.name + ' من الهاتف (' + ((e && e.message) || e) + '). نزّله مرة أخرى ثم أعد الرفع.'); }
+  try { return JSON.parse(t); } catch (e) { throw new Error('الملف ' + f.name + ' ليس JSON صالحاً أو لم يكتمل تنزيله.'); }
+}
+// قراءة ملف zip مباشرة في المتصفح: كل ملف داخله يُفكّ وحده عند الحاجة، حتى لا تمتلئ ذاكرة الهاتف
+async function unzip(f) {
+  const bad = () => new Error('الملف ' + f.name + ' تالف أو لم يكتمل تنزيله. نزّله مرة أخرى.');
+  const n = Math.min(f.size, 66000), tb = new DataView(await f.slice(f.size - n).arrayBuffer());
+  let e = -1; for (let i = n - 22; i >= 0; i--) if (tb.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw bad();
+  const cnt = tb.getUint16(e + 10, true), size = tb.getUint32(e + 12, true), off = tb.getUint32(e + 16, true);
+  const cd = new DataView(await f.slice(off, off + size).arrayBuffer()), out = [];
+  let p = 0;
+  for (let i = 0; i < cnt; i++) {
+    if (p + 46 > cd.byteLength || cd.getUint32(p, true) !== 0x02014b50) throw bad();
+    const m = cd.getUint16(p + 10, true), cs = cd.getUint32(p + 20, true), nl = cd.getUint16(p + 28, true), xl = cd.getUint16(p + 30, true), cl = cd.getUint16(p + 32, true), lo = cd.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(new Uint8Array(cd.buffer, p + 46, nl)); p += 46 + nl + xl + cl;
+    if (!/\.json$/i.test(name) || /(^|\/)(\.|__MACOSX)/.test(name)) continue;
+    out.push({ name: name.replace(/^.*\//, ''), text: async () => {
+      const lh = new DataView(await f.slice(lo, lo + 30).arrayBuffer()), s = lo + 30 + lh.getUint16(26, true) + lh.getUint16(28, true), b = f.slice(s, s + cs);
+      if (m === 0) return b.text();
+      if (typeof DecompressionStream === 'undefined') throw new Error('هذا المتصفح لا يفكّ zip، افتح الصفحة من Chrome محدَّث');
+      return new Response(b.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    } });
+  }
+  return out;
+}
+// سبب التوقف بكلام واضح، مع الرمز
+function why(e) {
+  const c = String((e && e.code) || ''), m = String((e && e.message) || e);
+  const t = c === 'resource-exhausted' ? 'انتهت حصة Firebase المجانية (كتابات اليوم أو مساحة التخزين). انتظر إلى الغد ثم أعد الضغط، وإن تكرر فالمساحة ممتلئة'
+    : /permission-denied|unauthenticated|^40[13]$/.test(c) ? 'رفض Firebase الكتابة. اضغط خروج ثم ادخل بحساب الإدارة من جديد'
+    : /network|timeout|unavailable|deadline|aborted/.test(c) ? 'الاتصال بالإنترنت ضعيف أو انقطع. أعد الضغط على «رفع المحتوى» وسيكمل من حيث توقف' : '';
+  return t ? t + '. (' + c + ': ' + m.slice(0, 160) + ')' : m;
+}
+async function putDoc(id, d) {
+  for (let tries = 1; ; tries++) {
+    try { return await uploadImage(id, d); } catch (e) {
+      if (tries >= 4 || /resource-exhausted|permission-denied|invalid-argument/.test(String(e && e.code))) throw e;
+      await new Promise((r) => setTimeout(r, 1500 * tries));
+    }
+  }
 }
 
 async function upload(files) {
-  const msg = $('#msg'), up = $('#up'), bar = $('#upbar'), txt = $('#uptxt');
-  let manifest = null; const packs = [];
-  for (const f of files) {
-    const j = await readJson(f);
-    if (j && Array.isArray(j.chapters) && j.overview) manifest = j;
-    else if (j && j.docs && j.pack) packs.push(j);
-    else if (j && Array.isArray(j.chapters) && j.chapters[0] && j.chapters[0].lesson) throw new Error('هذا ملف content.json القديم، ولم يعد مستعملاً. اختر manifest.json وملفات pack.');
-    else throw new Error('لم أتعرّف على الملف ' + f.name + '.');
-  }
-  if (!manifest) {
+  const up = $('#up'), bar = $('#upbar'), txt = $('#uptxt');
+  let src = [];
+  for (const f of files) { if (/\.zip$/i.test(f.name) || /zip/.test(f.type || '')) src = src.concat(await unzip(f)); else src.push(f); }
+  if (!src.length) throw new Error('لا يوجد ملف محتوى داخل ما اخترته. ملف الموقع (gues-chemi-site) يُرفع على GitHub وليس هنا.');
+  const isM = (f) => /^manifest/i.test(f.name), mf = src.filter(isM), pf = src.filter((f) => !isM(f));
+  if (mf.length > 1) throw new Error('اخترت أكثر من مادة (' + mf.map((f) => f.name).join('، ') + '). ارفع كل مادة وحدها.');
+  const readPack = async (f) => { const j = await readJson(f); if (j && j.docs && j.pack) return j; throw new Error('لم أتعرّف على الملف ' + f.name + '. ملف الموقع (gues-chemi-site) يُرفع على GitHub وليس هنا.'); };
+  if (!mf.length) {
+    const packs = []; for (const f of pf) packs.push(await readPack(f));
     if (packs.length && packs.every((p) => p.patch)) return uploadPatch(packs);
     throw new Error('لم تختر الملف manifest.json.');
   }
+  const manifest = await readJson(mf[0]);
+  if (!manifest || !Array.isArray(manifest.chapters) || !manifest.overview) throw new Error('لم أتعرّف على الملف ' + mf[0].name + '.');
   // رفض ملفات المحتوى القديمة (قبل التصحيح) حتى لا تُرفع بالخطأ
   const oldTx = manifest.chapters.filter((c) => c.text && !NEWTXT.test(c.text));
   if (oldTx.length || !manifest.build) throw new Error('هذه ملفات محتوى قديمة (قبل التصحيح). احذف المجلدات والملفات القديمة، ثم فكّ ضغط الملف الجديد الأحدث (ينتهي اسمه بـ ‎-1311c.zip‎ أو ‎-1311r.zip‎ للمواد المعاد كتابتها) واختر ملفاته.');
@@ -211,34 +252,33 @@ async function upload(files) {
   const need = new Set();
   manifest.overview.forEach((p) => need.add(p.img));
   manifest.chapters.forEach((c) => { need.add(c.cover); if (c.text) need.add(c.text); c.sections.forEach((s) => s.pages.forEach((p) => need.add(p.img))); c.revision.forEach((p) => need.add(p.img)); c.qcm.forEach((s) => s.q.forEach((q) => { need.add(q.q); need.add(q.s); })); });
-  const all = new Map(); packs.forEach((p) => Object.keys(p.docs).forEach((k) => all.set(k, p.docs[k])));
-  // كل ما في الحزم (صور الصفحات + الصور التوضيحية داخل النص + ملفات النص) + ما يذكره الفهرس
-  all.forEach((v, k) => need.add(k));
-  const ids = Array.from(need);
-  up.hidden = false;
-  let done = 0, sent = 0, skipped = 0; const missing = [];
-  const step = () => { done++; bar.style.width = Math.round(100 * done / ids.length) + '%'; txt.textContent = done + ' / ' + ids.length + ' صورة · رُفع ' + sent + ' · موجود مسبقاً ' + skipped; };
+  up.hidden = false; bar.style.width = '0%';
+  let done = 0, sent = 0, skipped = 0, part = 0; const seen = new Set();
   // نتذكّر في هذا المتصفح الصور التي رُفعت، فإن انقطع الرفع نكمل من حيث توقف.
   const DONE_KEY = (YEAR === 2 ? 'gueschemi.y2.uploaded:' : 'gueschemi.uploaded:') + me.email;   // لكل سنة: صور السنة الأولى ليست مرفوعة في الثانية
   let doneSet = new Set();
   try { doneSet = new Set(JSON.parse(localStorage.getItem(DONE_KEY) || '[]')); } catch (e) {}
   const remember = () => { try { localStorage.setItem(DONE_KEY, JSON.stringify(Array.from(doneSet))); } catch (e) {} };
-  let k = 0;
-  async function worker() {
-    while (k < ids.length) {
-      const id = ids[k++];
-      if (doneSet.has(id)) { skipped++; step(); continue; }
-      const d = all.get(id);
-      if (!d) { missing.push(id); step(); continue; }
-      let tries = 0;
-      for (;;) {
-        try { await uploadImage(id, d); break; } catch (e) { if (++tries >= 3) throw e; await new Promise((r) => setTimeout(r, 1500 * tries)); }
-      }
-      doneSet.add(id); remember();
-      sent++; step();
+  let wl = null; try { wl = await navigator.wakeLock.request('screen'); } catch (e) {}   // لا تنطفئ الشاشة أثناء الرفع
+  try {
+    // حزمة بعد حزمة: نقرأ ملفاً ونرفعه ثم ننتقل للتالي
+    for (const f of pf) {
+      part++; txt.textContent = 'جارٍ قراءة الملف ' + part + ' من ' + pf.length + '…';
+      const P = await readPack(f), ids = Object.keys(P.docs); let k = 0, dn = 0;
+      const step = () => { done++; dn++; bar.style.width = Math.round(100 * (part - 1 + dn / ids.length) / pf.length) + '%'; txt.textContent = 'الملف ' + part + ' من ' + pf.length + ' · ' + dn + ' / ' + ids.length + ' · رُفع ' + sent + ' · موجود مسبقاً ' + skipped; };
+      const worker = async () => {
+        while (k < ids.length) {
+          const id = ids[k++]; seen.add(id);
+          if (doneSet.has(id)) { skipped++; step(); continue; }
+          try { await putDoc(id, P.docs[id]); } catch (e) { k = ids.length; throw e; }
+          doneSet.add(id); remember(); sent++; step();
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
     }
-  }
-  await Promise.all([worker(), worker(), worker(), worker()]);
+  } catch (e) { throw new Error('توقف الرفع في الملف ' + part + ' من ' + pf.length + ' بعد رفع ' + sent + '. ' + why(e)); }
+  finally { try { if (wl) wl.release(); } catch (e) {} }
+  const missing = Array.from(need).filter((id) => !seen.has(id) && !doneSet.has(id)), total = new Set([...need, ...seen]).size;
   if (missing.length) throw new Error('صور ناقصة (' + missing.length + '): اختر كل ملفات pack ثم أعد الرفع. أول صورة ناقصة: ' + missing[0]);
   txt.textContent = 'جارٍ حفظ الفهرس…';
   const sub = manifest.subject && manifest.subject.key && manifest.subject.key !== 'gen' ? manifest.subject : null;
@@ -274,7 +314,7 @@ async function upload(files) {
     await saveSubjects(L);
   }
   TOT = null;
-  return { sub: sub ? (sub.ar || sub.key) : '', sent: sent, skipped: skipped, total: ids.length, ch: manifest.chapters.length, build: manifest.build };
+  return { sub: sub ? (sub.ar || sub.key) : '', sent: sent, skipped: skipped, total: total, ch: manifest.chapters.length, build: manifest.build };
 }
 // لا نفقد تعديلات المحرّر ولا البطاقات عند إعادة رفع نفس المحتوى
 function keepEdits(nm, cur) {
@@ -308,8 +348,7 @@ async function uploadPatch(packs) {
   const docs = []; packs.forEach((p) => Object.keys(p.docs).forEach((k) => docs.push([k, p.docs[k]])));
   up.hidden = false; let done = 0;
   for (const [id, d] of docs) {
-    let tries = 0;
-    for (;;) { try { await uploadImage(id, d); break; } catch (e) { if (++tries >= 3) throw e; await new Promise((r) => setTimeout(r, 1500 * tries)); } }
+    await putDoc(id, d);
     done++; bar.style.width = Math.round(100 * done / docs.length) + '%'; txt.textContent = done + ' / ' + docs.length;
   }
   let n = 0;
@@ -380,7 +419,7 @@ document.addEventListener('click', async (e) => {
       msg.className = 'okmsg'; msg.textContent = r.patch ? '✓ اكتمل: أضيفت بطاقات المراجعة إلى ' + r.ch + ' شابيطرات (' + r.total + ' ملفات).' : '✓ اكتمل' + (r.sub ? ' (' + r.sub + ')' : '') + ': ' + r.ch + ' شابيطرات، ' + r.total + ' صورة (رُفع ' + r.sent + '، موجود مسبقاً ' + r.skipped + '). ✓ تم التحقق من الخادم: النص المصحّح منشور (نسخة ' + r.build + ').';
       if (edMounted) mountEditor($('#ed'));
       note = msg.textContent; busy = false; try { await refresh(); } catch (e2) {} return;
-    } catch (err) { msg.className = 'err'; msg.textContent = (err && err.message) || String(err); }
+    } catch (err) { msg.className = 'err'; msg.textContent = why(err); }
     busy = false; t.disabled = false; return;
   }
   const ra = t.closest('[data-a="resetall"]');

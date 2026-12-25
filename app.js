@@ -3,13 +3,13 @@ import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
   YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport, fsRecover, lastAuthErr, refreshAuth, healSite, freshReload
-} from './firebase.js?v=156';
-import { mountPdf } from './pdfv.js?v=156';
-import { fmt, typeset } from './rich.js?v=156';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=156';
-import './adhkar.js?v=156';
-import './pomodoro.js?v=156';
-import './quranremind.js?v=156';
+} from './firebase.js?v=158';
+import { mountPdf } from './pdfv.js?v=158';
+import { fmt, typeset } from './rich.js?v=158';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=158';
+import './adhkar.js?v=158';
+import './pomodoro.js?v=158';
+import './quranremind.js?v=158';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -215,7 +215,7 @@ function lastNote() {
   const c = m ? lastAuthErr() : '';
   return (m ? '<p class="small">آخر حساب دخلت به هنا: <bdi class="lat" dir="ltr">' + esc(m) + '</bdi>. اختر الحساب نفسه.</p>' : '') +
     (inApp() ? '<p class="err">أنت تفتح الموقع من داخل تطبيق. افتحه في Chrome أو Safari من ⋮ ← «فتح في المتصفح».</p>' : '') +
-    (c ? '<p class="small lat" dir="ltr">' + esc(c) + '</p>' : '');
+    '<p class="small lat" dir="ltr">' + esc((c ? c + ' · ' : '') + 'v' + APP_V) + '</p>';
 }
 function gLogin(msg) {
   if (configMissing) return gate('<h1>الموقع غير مُهيّأ بعد</h1><p>الصق إعدادات Firebase في الملف <b class="lat">firebase-config.js</b>.</p>');
@@ -272,7 +272,7 @@ if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navi
 
 try { if (/[?&]r=\d/.test(location.search)) history.replaceState(null, '', location.search.replace(/&r=\d+/, '') + location.hash); } catch (e) {}
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 156;
+const APP_V = 158;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -445,7 +445,7 @@ async function onUser(u) {
     gLogin(redir ? LOGIN_FAIL : ''); return;
   }
   try { localStorage.setItem('gc_last', u.email); sessionStorage.removeItem('gc_redir'); } catch (e) {}
-  try { if (/chrome|chromium/i.test(navigator.userAgent)) persist(); } catch (e) {}   // نطلب من المتصفح ألا يمسح ذاكرة الموقع
+  try { if (!/firefox|fxios/i.test(navigator.userAgent)) persist(); } catch (e) {}   // نطلب من المتصفح ألا يمسح ذاكرة الموقع
   KEY = (YEAR === 2 ? 'gueschemi.y2.v4:' : 'gueschemi.v4:') + u.email;   // تقدّم منفصل لكل سنة
   gate('<p>جارٍ التحقق من حسابك…</p>');
   try {
@@ -1117,7 +1117,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=156').then((m) => m.mountAI({
+  import('./ai.js?v=158').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)
@@ -1908,7 +1908,7 @@ document.addEventListener('click', async (e) => {
   const a = t.closest('[data-act]');
   if (a) {
     const act = a.dataset.act;
-    if (act === 'login') { try { await signIn(); } catch (err) { gLogin(err && /popup-closed-by-user|cancelled-popup-request/.test(err.code || '') ? LOGIN_FAIL : friendly(err)); } }
+    if (act === 'login') { try { await signIn(); } catch (err) { gLogin(err && /popup-closed-by-user|cancelled-popup-request/.test(err.code || '') ? LOGIN_FAIL : friendly(err)); const c_ = String((err && err.code) || ''), p_ = GATE.querySelector('.err'); if (c_ && p_) p_.insertAdjacentHTML('beforeend', ' <bdi class="lat" dir="ltr">(' + esc(c_) + ')</bdi>'); } }
     else if (act === 'logout') { try { localStorage.removeItem('gc_last'); } catch (e2) {} if (unwatch) { unwatch(); unwatch = null; } pendingM = null; if (pushTimer) await push(); clearInterval(tick); quizSel = {}; revRes = {}; revLists = {}; IDX = null; Object.keys(TXT).forEach((k) => delete TXT[k]); Object.keys(FCD).forEach((k) => delete FCD[k]); Object.keys(FCARDS).forEach((k) => delete FCARDS[k]); FS = null; wmUrl = ''; ready = false; cloud = 'off'; await signOutUser(); }
     else if (act === 'copymail') { const m = a.dataset.mail || ''; const done = () => { a.textContent = '✓ نُسخ البريد'; setTimeout(() => { if (a.isConnected) a.textContent = '📋 نسخ البريد'; }, 2500); }; try { await navigator.clipboard.writeText(m); done(); } catch (e2) { const ta = document.createElement('textarea'); ta.value = m; ta.style.cssText = 'position:fixed;top:-100px;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } catch (e3) {} ta.remove(); } }
     else if (act === 'recheck') onUser(me);

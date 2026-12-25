@@ -3,13 +3,13 @@ import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
   YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport, fsRecover, lastAuthErr, refreshAuth, healSite, freshReload
-} from './firebase.js?v=160';
-import { mountPdf } from './pdfv.js?v=160';
-import { fmt, typeset } from './rich.js?v=160';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=160';
-import './adhkar.js?v=160';
-import './pomodoro.js?v=160';
-import './quranremind.js?v=160';
+} from './firebase.js?v=161';
+import { mountPdf } from './pdfv.js?v=161';
+import { fmt, typeset } from './rich.js?v=161';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=161';
+import './adhkar.js?v=161';
+import './pomodoro.js?v=161';
+import './quranremind.js?v=161';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -273,7 +273,7 @@ if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navi
 
 try { if (/[?&]r=\d/.test(location.search)) history.replaceState(null, '', location.search.replace(/&r=\d+/, '') + location.hash); } catch (e) {}
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 160;
+const APP_V = 161;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -1143,7 +1143,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=160').then((m) => m.mountAI({
+  import('./ai.js?v=161').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)
@@ -1303,7 +1303,7 @@ function practice(r) {
     chip: (k) => res(k) ? (res(k).ok ? 'ok' : 'ko') : '',
     end: '<a class="btn" href="#/c/' + ch.id + '">رجوع للشابيطر</a>', set: set, ch: ch,
     top: crumbs([[chT(ch) + ' · ' + esc(ch.ar), '#/c/' + ch.id], [esc(set.ar)]]) +
-      '<header class="qhead"><div><p class="kick">' + (set.key === 'official' ? 'EXAM' : 'PROPOSED') + ' · <span class="lat">' + esc(ch.en) + '</span></p><h1>' + esc(set.ar) + '</h1></div>' + sc.html + '</header>' +
+      '<header class="qhead"><div><p class="kick">' + (set.key === 'official' ? 'EXAM' : 'PROPOSED') + ' · <span class="lat">' + esc(ch.en) + '</span></p><h1>' + esc(set.ar) + '</h1></div>' + sc.html + (sc.a ? '<button type="button" class="btn sm qreset" data-q="reset" title="يمسح كل إجاباتك في هذه الأسئلة لتحلها من جديد">↺ إعادة الحل من البداية</button>' : '') + '</header>' +
       '<div class="rbar"><i style="width:' + pct(sc.a, n) + '%;background:var(--c' + ch.id + ')"></i></div>' + summary
   });
 }
@@ -2003,7 +2003,7 @@ document.addEventListener('click', async (e) => {
       const w = keys.filter((k) => res(k) && !res(k).ok); w.forEach(clearRes); save();
       go('#/c/' + c.ch.id + '/q/' + c.set.key + '/' + (keys.indexOf(w[0]) + 1));
     } else if (cmd === 'reset') {
-      arm(qb, 'تأكيد: مسح كل الإجابات؟', () => { keys.forEach(clearRes); save(); go('#/c/' + c.ch.id + '/q/' + c.set.key + '/1'); });
+      arm(qb, 'اضغط مرة أخرى: مسح كل إجاباتك (' + keys.filter((k) => res(k)).length + ')', () => { keys.forEach(clearRes); save(); go('#/c/' + c.ch.id + '/q/' + c.set.key + '/1'); toast('مُسحت إجاباتك. حلّ الأسئلة من جديد'); });
     }
     return;
   }

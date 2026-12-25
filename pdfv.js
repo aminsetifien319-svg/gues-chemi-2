@@ -796,7 +796,13 @@ export function mountPdf(root, o) {
   }
   function closePop() { POP.classList.remove('wide'); POP.hidden = true; POP.innerHTML = ''; POP.dataset.for = ''; POP.dataset.edit = ''; }
   function togglePop(t) { if (!POP.hidden && POP.dataset.for === t) { closePop(); return; } openPop(t); }
-  function sw(cols, curC, attr) { return '<div class="pvcols">' + cols.map((c) => '<button type="button" class="pvcol' + (c === curC ? ' on' : '') + '" data-' + attr + '="' + c + '" style="background:' + c + '" aria-label="لون"></button>').join('') + '<label class="pvcol any" aria-label="لون آخر"><input type="color" data-' + attr + '-any value="' + curC + '"></label></div>'; }
+  /* الألوان التي يختارها الطالب من الدائرة الملوّنة تُحفظ بجانب الألوان الجاهزة (لكل قلم وحده، آخر 6) */
+  function mine(attr) { st.myc = st.myc || {}; return (st.myc[attr] = (st.myc[attr] || []).filter((c) => /^#[0-9a-f]{6}$/i.test(c))); }
+  function addMine(attr, base, c) {
+    c = String(c || '').toLowerCase(); if (!/^#[0-9a-f]{6}$/.test(c) || base.indexOf(c) >= 0) return;
+    const L = mine(attr).filter((x) => x !== c); L.unshift(c); st.myc[attr] = L.slice(0, 6); keepLS();
+  }
+  function sw(cols, curC, attr) { const my = mine(attr).filter((c) => cols.indexOf(c) < 0); if (curC && cols.indexOf(curC) < 0 && my.indexOf(curC) < 0) my.unshift(curC); cols = cols.concat(my); return '<div class="pvcols">' + cols.map((c) => '<button type="button" class="pvcol' + (c === curC ? ' on' : '') + '" data-' + attr + '="' + c + '" style="background:' + c + '" aria-label="لون"></button>').join('') + '<label class="pvcol any" aria-label="لون آخر"><input type="color" data-' + attr + '-any value="' + curC + '"></label></div>'; }
   function openPop(t) {
     let h = '<div class="pvph"><b>' + ({ pen: 'القلم', hl: 'قلم التظليل', er: 'الممحاة', text: 'الكتابة بلوحة المفاتيح', lasso: 'التحديد', tape: 'شريط المراجعة' })[t] + '</b><button type="button" class="pvx0" data-pop="close" aria-label="إغلاق">' + I.x + '</button></div>';
     if (t === 'pen') {
@@ -898,6 +904,10 @@ export function mountPdf(root, o) {
     const t = e.target;
     if (t.name === 'em') st.emode = t.value;
     else if (t.hasAttribute('data-ehl')) st.ehl = t.checked;
+    else if (t.hasAttribute('data-pc-any') || t.hasAttribute('data-hc-any') || t.hasAttribute('data-tc-any')) {
+      const k = t.hasAttribute('data-pc-any') ? 'pc' : t.hasAttribute('data-hc-any') ? 'hc' : 'tc';
+      addMine(k, k === 'hc' ? HL_COLS : PEN_COLS, t.value); st[k] = String(t.value).toLowerCase(); keepLS(); paintDots(); if (POP.dataset.for) openPop(POP.dataset.for); return;
+    }
     else if (t.hasAttribute('data-straight')) st.straight = t.checked;
     else if (t.hasAttribute('data-neat')) st.neat = t.checked;
     else if (t.hasAttribute('data-press')) st.press = t.checked;

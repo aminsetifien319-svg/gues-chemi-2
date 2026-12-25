@@ -1,3 +1,5 @@
+/* أندرويد: من فتح الرابط داخل ماسنجر/فيسبوك/إنستغرام… نفتحه له في Chrome مباشرة (مرة واحدة)، لأن دخول Google لا يعمل داخل هذه التطبيقات */
+(function(){try{var u=navigator.userAgent||'';if(!/Android/i.test(u)||!/FBAN|FBAV|FB_IAB|Instagram|Messenger|Line\/|MicroMessenger|TikTok|Snapchat|; wv\)/i.test(u)||sessionStorage.getItem('gc_intent')||/admin\.html/.test(location.pathname))return;sessionStorage.setItem('gc_intent','1');location.href='intent://'+location.host+location.pathname+location.search+'#Intent;scheme=https;package=com.android.chrome;end';}catch(e){}})();
 // يمنع عرض الموقع داخل إطار موقع آخر (clickjacking).
 if (window.top !== window.self) { try { window.top.location.replace(window.self.location.href); } catch (e) { document.documentElement.style.display = 'none'; } }
 // الوضع الليلي: يتبع إعداد الجهاز أول مرة، ثم يتذكّر اختيار الطالب.

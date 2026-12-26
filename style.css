@@ -1942,3 +1942,10 @@ body.gtouring .dhk,body.gtouring .qrm,body.gtouring .pmd,body.gtouring .pvtour{d
 .gtol{margin:10px 0 0;padding-inline-start:22px;columns:2;column-gap:18px;font-size:14px;line-height:1.7}
 .gsec{margin-top:22px}.gsec .lat{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--cyan2,#0ea5c6);color:#fff;font-size:14px;margin-inline-end:6px}
 .guide li h3::before{content:none}
+/* إجابة صحيحة جزئياً: أصفر برتقالي */
+.qc.pa{background:#fff4dc;border-color:#f5c56b;color:#b26a00}
+html[data-theme="dark"] .qc.pa{background:#3a2a0c;border-color:#7a5512;color:#ffc061}
+.verdict.pa{background:#fff4dc;color:#8a5200}
+html[data-theme="dark"] .verdict.pa{background:#3a2a0c;color:#ffc966}
+.qchips .qc .qpt{display:block;font-size:9.5px;font-weight:600;opacity:.8;line-height:1;margin-top:1px}
+.qchips.wrapc .qc{height:auto;min-height:36px;flex-direction:column;padding:3px 0}

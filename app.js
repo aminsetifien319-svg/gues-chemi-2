@@ -3,14 +3,14 @@ import {
   watchUser, signIn, signOutUser, getAccess, sendRequest, loadManifest, getImage,
   loadProgress, saveProgress, getDevices, addDevice, watchManifest, loadSubjects, configMissing,
   YEAR, YEAR_EXPLICIT, YEAR_AR, YEAR_EN, hasYear, switchYear, loadNotes, saveNotes, loadMedia, saveMedia, listChats, saveChat, delChat, cacheDoc, sendReport, fsRecover, lastAuthErr, refreshAuth, healSite, freshReload
-} from './firebase.js?v=169';
-import { mountPdf } from './pdfv.js?v=169';
-import { fmt, typeset } from './rich.js?v=169';
-import { theme, subjIcon, subjMotif, chArt } from './art.js?v=169';
-import './adhkar.js?v=169';
-import './pomodoro.js?v=169';
-import './quranremind.js?v=169';
-import { startTour, tourActive, TOUR_V, savedStep, guideHTML } from './guide.js?v=169';
+} from './firebase.js?v=170';
+import { mountPdf } from './pdfv.js?v=170';
+import { fmt, typeset } from './rich.js?v=170';
+import { theme, subjIcon, subjMotif, chArt } from './art.js?v=170';
+import './adhkar.js?v=170';
+import './pomodoro.js?v=170';
+import './quranremind.js?v=170';
+import { startTour, tourActive, TOUR_V, savedStep, guideHTML } from './guide.js?v=170';
 
 const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
@@ -20,6 +20,9 @@ const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
 const now = () => Date.now();
 const DAY = 86400000;
 const norm = (s) => String(s || '').split('').sort().join('');
+// حالة إجابة: ok كاملة · pa صحيحة جزئياً (لا اقتراح خاطئ لكن ينقص صحيح) · ko اختار اقتراحاً خاطئاً
+const qst = (s, ans) => { s = norm(s); const a = norm(ans); if (!s) return ''; if (s === a) return 'ok'; return a && s.split('').every((c) => a.indexOf(c) >= 0) ? 'pa' : 'ko'; };
+const chipOf = (x, k) => !x ? '' : x.ok ? 'ok' : (qst(x.s, ITEMS[k] && ITEMS[k].q.ans) || 'ko');
 const KIND_AR = { official: 'رسمي', proposed: 'مقترح' };
 const SR_DAYS = [1, 2, 4, 8, 16];
 const EXAM_MAX = { 20: 30, 40: 60, 60: 90, 80: 120, 100: 150 };   // minutes
@@ -279,7 +282,7 @@ if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navi
 
 try { if (/[?&]r=\d/.test(location.search)) history.replaceState(null, '', location.search.replace(/&r=\d+/, '') + location.hash); } catch (e) {}
 /* ---------- التحديث التلقائي: كل طالب يحصل على آخر نسخة من الموقع ---------- */
-const APP_V = 169;
+const APP_V = 170;
 async function checkUpdate(boot) {
   let j = null;
   try { const r = await fetch('version.json?t=' + now(), { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { return; }
@@ -1190,7 +1193,7 @@ window.addEventListener('online', netBar); window.addEventListener('offline', ne
 let aiOn = false;
 function startAI() {
   if (aiOn) return; aiOn = true;
-  import('./ai.js?v=169').then((m) => m.mountAI({
+  import('./ai.js?v=170').then((m) => m.mountAI({
     email: () => (me && me.email) || '',
     getCtx: aiCtx,
     listChats: () => listChats(me.email), saveChat: (id, j) => saveChat(me.email, id, j), delChat: (id) => delChat(me.email, id)
@@ -1297,7 +1300,7 @@ function qscreen(ctx) {
   const chips = keys.map((k, j) => { const st = ctx.chip(k, j); const dis = ctx.chipDisabled && ctx.chipDisabled(j); return dis ? '<span class="qc dis' + (j === i ? ' cur' : '') + '"><span class="lat">' + (j + 1) + '</span></span>' : '<a class="qc' + (j === i ? ' cur' : '') + (st ? ' ' + st : '') + '" href="' + ctx.href(j) + '" aria-label="سؤال ' + (j + 1) + '"><span class="lat">' + (ctx.num ? ctx.num(k, j) : j + 1) + '</span></a>'; }).join('');
   const open = !q.ans;
   const lessonLink = q.p ? '<a href="#/c/' + it.ch.id + '/p/' + q.p + '">افتح الدرس ←</a>' : '<a href="#/c/' + it.ch.id + '">افتح الدروس ←</a>';
-  const verdict = r && open ? '<div class="verdict open" role="status"><b>📖 هذا السؤال بلا تصحيح في الملف</b><span>إجابتك: <b class="lat">' + esc(r.s) + '</b> · اعتمد على الدرس في حلك. ' + lessonLink + '</span></div>' : r ? '<div class="verdict ' + (r.ok ? 'ok' : 'ko') + '" role="status"><b>' + (r.ok ? '✓ إجابة صحيحة' : r.s ? '✗ إجابة غير صحيحة' : '— لم تُجب عن هذا السؤال') + '</b><span>' + (r.s ? 'إجابتك: <b class="lat">' + esc(ansLbl(r.s)) + '</b> · ' : '') + 'الصحيح: <b class="lat">' + esc(ansLbl(q.ans)) + '</b></span></div>' : '';
+  const verdict = r && open ? '<div class="verdict open" role="status"><b>📖 هذا السؤال بلا تصحيح في الملف</b><span>إجابتك: <b class="lat">' + esc(r.s) + '</b> · اعتمد على الدرس في حلك. ' + lessonLink + '</span></div>' : r ? '<div class="verdict ' + (r.ok ? 'ok' : qst(r.s, q.ans) === 'pa' ? 'pa' : 'ko') + '" role="status"><b>' + (r.ok ? '✓ إجابة صحيحة' : qst(r.s, q.ans) === 'pa' ? '◐ إجابة صحيحة جزئياً · ينقصك: <span class="lat">' + esc(ansLbl(norm(q.ans).split('').filter((c) => norm(r.s).indexOf(c) < 0).join(''))) + '</span>' : r.s ? '✗ إجابة غير صحيحة' : '— لم تُجب عن هذا السؤال') + '</b><span>' + (r.s ? 'إجابتك: <b class="lat">' + esc(ansLbl(r.s)) + '</b> · ' : '') + 'الصحيح: <b class="lat">' + esc(ansLbl(q.ans)) + '</b></span></div>' : '';
   const years = (open ? '<span class="yrs nokey">بدون تصحيح · اعتمد على الدرس</span>' : '') + (q.years && q.years.length ? '<span class="yrs">ظهر في: <b class="lat">' + q.years.join(' · ') + '</b>' + (q.years.length > 1 ? ' <em class="lat">×' + q.years.length + '</em>' : '') + '</span>' : (it.set.key === 'proposed' ? '<span class="yrs">سؤال مقترح</span>' : ''));
   const src = mode === 'practice' ? '' : '<a class="srcq" href="#/c/' + it.ch.id + '/q/' + it.set.key + '/' + (it.i + 1) + '" style="--c:var(--c' + it.ch.id + ')"><b class="lat">' + chT(it.ch) + '</b> ' + KIND_AR[it.set.key] + ' · س<span class="lat">' + q.n + '</span></a>';
   const flagged = live && prog.exam.flag && prog.exam.flag[key];
@@ -1347,7 +1350,7 @@ function practice(r) {
   const base = '#/c/' + ch.id + '/q/' + set.key + '/';
   qscreen({
     mode: 'practice', keys: keys, i: r.i, href: (j) => base + (j + 1), result: res,
-    chip: (k) => res(k) ? (res(k).ok ? 'ok' : 'ko') : '',
+    chip: (k) => chipOf(res(k), k),
     end: '<a class="btn" href="#/c/' + ch.id + '">رجوع للشابيطر</a>', set: set, ch: ch,
     top: crumbs([[chT(ch) + ' · ' + esc(ch.ar), '#/c/' + ch.id], [esc(set.ar)]]) +
       '<header class="qhead"><div><p class="kick">' + (set.key === 'official' ? 'EXAM' : 'PROPOSED') + ' · <span class="lat">' + esc(ch.en) + '</span></p><h1>' + esc(set.ar) + '</h1></div>' + sc.html + (sc.a ? '<button type="button" class="btn sm qreset" data-q="reset" title="يمسح كل إجاباتك في هذه الأسئلة لتحلها من جديد">↺ إعادة الحل من البداية</button>' : '') + '</header>' +
@@ -1382,7 +1385,7 @@ function review(r) {
   const summary = sc.a === n ? '<div class="qsum card ' + (sc.ok / n >= 0.5 ? 'pass' : 'fail') + '"><div><small>نتيجة المراجعة</small><b class="lat">' + sc.ok + ' / ' + n + '</b><span class="lat">' + pct(sc.ok, n) + '%</span></div><p>' + (r.src === 'today' ? 'الأسئلة الصحيحة تعود إليك بعد مدة أطول، والخاطئة تعود غداً.' : isW ? 'الأسئلة التي صححتها خرجت من قائمة «أخطائي».' : 'أنهيت مراجعة المفضلة.') + '</p><p class="acts"><button type="button" class="btn pri" data-q="again">مراجعة جديدة</button><a class="btn" href="' + back[1] + '">رجوع</a></p></div>' : '';
   qscreen({
     mode: 'review', keys: keys, i: r.i, href: (j) => (r.src === 'today' ? '#/today/' : '#/review/' + r.src + '/') + (j + 1), result: get,
-    chip: (k) => get(k) ? (get(k).ok ? 'ok' : 'ko') : '', src: r.src,
+    chip: (k) => chipOf(get(k), k), src: r.src,
     end: '<a class="btn" href="' + back[1] + '">إنهاء المراجعة</a>',
     top: crumbs((r.src === 'today' ? [] : [[back[0], back[1]]]).concat([[title]])) +
       '<header class="qhead"><div><p class="kick">' + (r.src === 'today' ? 'SPACED REPETITION' : 'REVIEW') + '</p><h1>' + title + '</h1></div>' + sc.html + '</header>' +
@@ -1768,7 +1771,7 @@ function examHome() {
     exForm = { sub: CURS, n: n0, src: src0, chs: ids, weighted: M.chapters.some((c) => c.share != null), tmode: 't', h: Math.floor(EXAM_MAX[n0] / 60), m: EXAM_MAX[n0] % 60, pq: 90 };
   }
   const f = exForm;
-  const hist = prog.hist.map((h) => '<a class="hrow" href="#/exam/r/' + h.id + '"><span class="lat">' + new Date(h.end).toLocaleDateString('fr-DZ') + '</span><span>' + h.n + ' سؤالاً · ' + ({ all: 'رسمي + مقترح', proposed: 'مقترح', official: 'رسمي' }[h.src] || '') + (h.mode === 'q' ? ' · وقت لكل سؤال' : '') + '</span><b class="lat ' + (h.ok / h.n >= 0.5 ? 'okc' : 'koc') + '">' + h.ok + '/' + h.n + ' · ' + pct(h.ok, h.n) + '%</b><span class="lat">' + fmtT(h.used) + '</span></a>').join('');
+  const hist = prog.hist.map((h) => '<a class="hrow" href="#/exam/r/' + h.id + '"><span class="lat">' + new Date(h.end).toLocaleDateString('fr-DZ') + '</span><span>' + h.n + ' سؤالاً · ' + ({ all: 'رسمي + مقترح', proposed: 'مقترح', official: 'رسمي' }[h.src] || '') + (h.mode === 'q' ? ' · وقت لكل سؤال' : '') + '</span><b class="lat ' + (exMark(h).mark >= 10 ? 'okc' : 'koc') + '">' + String(exMark(h).mark.toFixed(2)).replace('.', ',') + '/20 · ' + h.ok + '/' + h.n + '</b><span class="lat">' + fmtT(h.used) + '</span></a>').join('');
   const cur = e ? '<div class="exnow card"><div><p class="kick">امتحان جارٍ</p><b><span class="lat">' + e.keys.length + '</span> سؤالاً · أجبت عن <span class="lat">' + Object.keys(e.ans).filter((k) => e.ans[k]).length + '</span></b><span class="timer lat" data-timer>' + fmtT(examLeft()) + '</span></div>' +
     '<p class="acts"><a class="btn pri" href="#/exam/q/' + ((e.mode === 'q' ? e.cur : 0) + 1) + '">تابع الامتحان ←</a><button type="button" class="btn" data-q="abandon">إلغاء الامتحان</button></p></div>' : '';
   if (e) {
@@ -1876,19 +1879,25 @@ function submitExam(auto) {
   go('#/exam/r/' + h.id);
 }
 const histById = (id) => prog.hist.find((h) => h.id === id);
+// علامة الامتحان التجريبي بالتصحيح الجزئي الرسمي (Partiel normal): أي اقتراح خاطئ = 0، وإلا نقطة جزئية لكل اقتراح متطابق
+function exQ(k, s) { const it = ITEMS[k]; if (!it || !it.q.ans) return null; return bkQ('p1', it.q.ans, s || '', (it.q.opts || 'ABCDE').length); }
+function exMark(h) {
+  let pts = 0, n = 0; h.keys.forEach((k) => { const v = exQ(k, h.ans[k]); if (v === null) return; pts += v; n++; });
+  return { pts: pts, n: n, mark: n ? Math.round(2000 * pts / n) / 100 : 0 };
+}
 function examResult(id) {
   const h = histById(id);
   if (!h) { go('#/exam'); return; }
-  const p = pct(h.ok, h.n), mark = Math.round(20 * h.ok / h.n * 10) / 10;
+  const p = pct(h.ok, h.n), xm = exMark(h), mark = String(xm.mark.toFixed(2)).replace('.', ',');
   const rows = M.chapters.filter((c) => h.by[c.id]).map((c) => { const b = h.by[c.id]; return '<div class="ov" style="--c:var(--c' + c.id + ')"><span><b class="lat">' + chT(c) + '</b> ' + esc(c.ar) + '</span><span class="pbar"><i style="width:' + pct(b[0], b[1]) + '%"></i></span><b class="lat">' + b[0] + '/' + b[1] + '</b></div>'; }).join('');
-  const chips = h.keys.map((k, j) => { const s = h.ans[k] || '', good = s && ITEMS[k] && s === norm(ITEMS[k].q.ans); return '<a class="qc ' + (good ? 'ok' : s ? 'ko' : 'na') + '" href="#/exam/r/' + h.id + '/' + (j + 1) + '"><span class="lat">' + (j + 1) + '</span></a>'; }).join('');
+  const chips = h.keys.map((k, j) => { const s = h.ans[k] || '', st = s ? (ITEMS[k] && s === norm(ITEMS[k].q.ans) ? 'ok' : qst(s, ITEMS[k] && ITEMS[k].q.ans) || 'ko') : 'na', v = exQ(k, s); return '<a class="qc ' + st + '" href="#/exam/r/' + h.id + '/' + (j + 1) + '" title="' + (v === null ? '' : fmtN(v)) + '"><span class="lat">' + (j + 1) + '</span>' + (v === null ? '' : '<small class="lat qpt">' + fmtN(v) + '</small>') + '</a>'; }).join('');
   const weak = M.chapters.filter((c) => h.by[c.id] && h.by[c.id][0] / h.by[c.id][1] < 0.5).map((c) => chT(c));
   VIEW.innerHTML = '<div class="wrap narrow">' + crumbs([['امتحان تجريبي', '#/exam'], ['النتيجة']]) +
-    '<div class="exres card ' + (p >= 50 ? 'pass' : 'fail') + '"><div class="big"><b class="lat">' + mark + '</b><small>/ 20</small></div><div><p class="kick">' + (h.auto ? 'انتهى الوقت · سُلّم تلقائياً' : 'النتيجة') + '</p><h1><span class="lat">' + h.ok + ' / ' + h.n + '</span> إجابة صحيحة · <span class="lat">' + p + '%</span></h1>' +
+    '<div class="exres card ' + (p >= 50 ? 'pass' : 'fail') + '"><div class="big"><b class="lat">' + mark + '</b><small>/ 20</small></div><div><p class="kick">' + (h.auto ? 'انتهى الوقت · سُلّم تلقائياً' : 'النتيجة') + '</p><h1><span class="lat">' + h.ok + ' / ' + h.n + '</span> إجابة صحيحة كاملة · <span class="lat">' + p + '%</span></h1><p class="small">العلامة بالتصحيح الجزئي الرسمي (Partiel): <b class="lat">' + fmtN(xm.pts) + ' / ' + xm.n + '</b> نقطة. أي اقتراح خاطئ في السؤال = <span class="lat">0</span>، وإن لم تخطئ تأخذ جزءاً من النقطة على كل اقتراح متطابق مع التصحيح.</p>' +
     '<p>الوقت المستعمل <b class="lat">' + fmtT(h.used) + '</b> من <b class="lat">' + fmtT(h.dur) + '</b>' + (weak.length ? ' · ركّز على: <b class="lat">' + weak.join('، ') + '</b>' : '') + '</p>' +
     '<p class="acts"><a class="btn pri" href="#/exam/r/' + h.id + '/1">راجع الأسئلة مع الحل</a>' + (h.n - h.ok ? '<a class="btn" href="#/mistakes">أخطائي</a>' : '') + '<a class="btn" href="#/progress">تقدّمي</a><a class="btn" href="#/exam">امتحان جديد</a></p></div></div>' +
     '<h2 class="h2">حسب الشابيطر</h2><div class="card exby">' + rows + '</div>' +
-    '<h2 class="h2">الأسئلة</h2><div class="qchips wrapc">' + chips + '</div><p class="small">أخضر: صحيح · أحمر: خطأ · رمادي: لم تُجب.</p></div>';
+    '<h2 class="h2">الأسئلة</h2><div class="qchips wrapc">' + chips + '</div><p class="small">أخضر: صحيح كامل · أصفر برتقالي: صحيح جزئياً · أحمر: اقتراح خاطئ · رمادي: لم تُجب. الرقم الصغير تحت كل سؤال: نقطته.</p></div>';
 }
 function examReview(id, i) {
   const h = histById(id);
@@ -1896,7 +1905,7 @@ function examReview(id, i) {
   const get = (k) => ({ s: h.ans[k] || '', ok: !!h.ans[k] && h.ans[k] === norm(ITEMS[k].q.ans) });
   qscreen({
     mode: 'examres', keys: h.keys.filter((k) => ITEMS[k]), i: i, href: (j) => '#/exam/r/' + id + '/' + (j + 1), result: get,
-    chip: (k) => h.ans[k] ? (get(k).ok ? 'ok' : 'ko') : 'na',
+    chip: (k) => h.ans[k] ? chipOf(get(k), k) : 'na',
     end: '<a class="btn" href="#/exam/r/' + id + '">رجوع للنتيجة</a>',
     top: crumbs([['امتحان تجريبي', '#/exam'], ['النتيجة', '#/exam/r/' + id], ['المراجعة']]) +
       '<header class="qhead"><div><p class="kick">MOCK EXAM · REVIEW</p><h1>تصحيح الامتحان</h1></div><div class="qscore"><span class="okc">صحيح <b class="lat">' + h.ok + '/' + h.n + '</b></span></div></header>'
